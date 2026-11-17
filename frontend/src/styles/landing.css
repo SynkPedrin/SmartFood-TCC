@@ -13,6 +13,7 @@
   --l-inv: rgba(255, 255, 255, .1);
   --l-inv-2: rgba(255, 255, 255, .22);
   --mudo: #a3a3ab;
+  --ciano: #00c8e8;
   position: relative;
   color: var(--ink);
 }
@@ -103,10 +104,17 @@ a:hover .lp-rola::after { transform: translateY(0); }
 
 .lp-hero-titulo {
   display: flex; flex-direction: column; margin-top: auto;
-  /* branco em "difference": no offwhite vira quase preto; onde cruza o violeta
-     e a menta do vídeo, inverte nas cores complementares da marca */
-  color: #fff; mix-blend-mode: difference;
+  color: var(--ink);
   letter-spacing: -.055em;
+}
+/* Cada letra/palavra recorta um degradê do tamanho da tela: tinta no offwhite,
+   ciano onde o título cruza a área colorida do vídeo (alinhado no Hero.tsx). */
+.lp-hero-titulo [data-tinta] {
+  background-image: linear-gradient(90deg, var(--ink) 0, var(--ink) 50vw, var(--ciano) 64vw, var(--ciano) 100vw);
+  background-size: 100vw 100%;
+  background-repeat: no-repeat;
+  -webkit-background-clip: text; background-clip: text;
+  -webkit-text-fill-color: transparent; color: transparent;
 }
 .lp-mega { display: block; white-space: nowrap; margin-left: -.05em; font-size: clamp(56px, 12.6vw, 236px); font-weight: 800; line-height: .84; letter-spacing: -.065em; }
 .lp-char-mascara { display: inline-block; overflow: clip; overflow-clip-margin: .1em; padding-bottom: .04em; }
@@ -117,7 +125,7 @@ a:hover .lp-rola::after { transform: translateY(0); }
 .lp-hero-l2 .t-serif { font-size: 1.08em; letter-spacing: -.02em; }
 .lp-hero-l3 { font-weight: 750; }
 .lp-ponto { font-style: normal; color: var(--mint-bright); }
-.lp-hero-titulo .lp-ponto { color: #ff1f47; } /* em difference vira menta */
+.lp-hero-titulo .lp-ponto { color: var(--ciano); -webkit-text-fill-color: var(--ciano); }
 
 .lp-hero-base { position: relative; display: grid; gap: 24px; padding-top: 26px; }
 .lp-hero-regua { position: absolute; inset: 0 0 auto 0; height: 1px; background: rgba(13, 13, 16, .2); transform-origin: left center; }

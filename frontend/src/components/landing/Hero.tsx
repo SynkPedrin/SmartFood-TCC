@@ -1,6 +1,6 @@
 'use client'
 
-import { useRef } from 'react'
+import { useEffect, useRef } from 'react'
 import Link from 'next/link'
 import { ArrowDown, ArrowRight } from 'lucide-react'
 import { SFMark } from '@/components/marca/SFMark'
@@ -40,6 +40,20 @@ export function Hero() {
     return () => window.removeEventListener('pointermove', mover)
   }, raiz)
 
+  // O título é pintado por um degradê do tamanho da tela (tinta → ciano). Cada
+  // letra/palavra é um recorte; aqui alinhamos o degradê à posição dela na tela,
+  // para o ciano cair sempre onde começa a área colorida do vídeo.
+  useEffect(() => {
+    const el = raiz.current
+    if (!el) return
+    const alvos = Array.from(el.querySelectorAll<HTMLElement>('[data-tinta]'))
+    const alinhar = () => alvos.forEach((a) => { a.style.backgroundPosition = `${-a.getBoundingClientRect().left}px 0` })
+    alinhar()
+    document.fonts?.ready.then(alinhar).catch(() => {})
+    window.addEventListener('resize', alinhar)
+    return () => window.removeEventListener('resize', alinhar)
+  }, [])
+
   return (
     <section ref={raiz} className="lp-hero" id="topo" aria-labelledby="lp-titulo">
       <div className="lp-hero-marca" aria-hidden data-saida>
@@ -66,19 +80,19 @@ export function Hero() {
           <span className="lp-mega" aria-hidden>
             {MEGA.split('').map((c, i) => (
               <span key={i} className="lp-char-mascara">
-                <span data-char className="lp-char">{c}</span>
+                <span data-char data-tinta className="lp-char">{c}</span>
               </span>
             ))}
           </span>
           <span className="lp-hero-l2" data-linha aria-hidden>
-            <span className="w"><span className="t-thin">Do</span></span>{' '}
-            <span className="w"><span className="t-thin">pedido</span></span>{' '}
-            <span className="w"><span className="t-serif">à entrega,</span></span>
+            <span className="w"><span data-tinta className="t-thin">Do</span></span>{' '}
+            <span className="w"><span data-tinta className="t-thin">pedido</span></span>{' '}
+            <span className="w"><span data-tinta className="t-serif">à entrega,</span></span>
           </span>
           <span className="lp-hero-l3" data-linha aria-hidden>
-            <span className="w"><span>em</span></span>{' '}
-            <span className="w"><span>tempo</span></span>{' '}
-            <span className="w"><span>real<i className="lp-ponto">.</i></span></span>
+            <span className="w"><span data-tinta>em</span></span>{' '}
+            <span className="w"><span data-tinta>tempo</span></span>{' '}
+            <span className="w"><span data-tinta>real<i className="lp-ponto">.</i></span></span>
           </span>
         </h1>
 
