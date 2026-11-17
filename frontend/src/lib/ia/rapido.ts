@@ -1,6 +1,6 @@
 import type { ProdutoSnapshot, RestaurantSnapshot } from "./context";
-import type { Alerta } from "./diagnostico";
-import { normalizar } from "./local";
+import { formatarDuracao, separarFila, type Alerta } from "./diagnostico";
+import { normalizar, restricaoAlimentar, semCarne } from "./local";
 
 /**
  * Respostas instantâneas para perguntas de um dado só ("quanto custa", "quantas
@@ -14,8 +14,9 @@ const brl = (v: string | number) =>
   Number(v).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 
 /** Pede análise, opinião ou plano: isso é trabalho do modelo, não de consulta. */
+// Radicais com \w*: "\banalis\b" nunca casava com "analise" nem "sugir" com "sugira".
 const ABERTA =
-  /\b(por ?que|porque|como (posso|devo|melhor|aument|resolv|faco|fazer)|analis|plano|estrateg|sugest|sugir|recomend|indica|ideia|promoc|campanha|compar|melhor(ar|ia)|devo|vale a pena|explique|explica|acoes|diagnostico)\b/;
+  /\b(por ?que|porque|como (posso|devo|melhor|aument\w*|resolv\w*|faco|fazer|reduz\w*)|analis\w*|plano|estrateg\w*|sugest\w*|sugir\w*|suger\w*|recomend\w*|indique|indica|indicar|ideias?|promoc\w*|campanha|compar\w*|melhor(ar|ia)|devo|vale a pena|expli\w*|acoes|diagnostic\w*|descri\w*|reescrev\w*|escrev\w*|texto)\b/;
 
 const CATEGORIAS: [RegExp, string][] = [
   [/\bbebida/, "Bebidas"],
@@ -38,17 +39,25 @@ export function respostaRapida(
   pergunta: string,
   s: RestaurantSnapshot,
   alertas: Alerta[],
+  agora = Date.now(),
 ): string | null {
   const q = normalizar(pergunta).replace(/[?!.]+/g, " ").trim();
-  if (!s.online || q.split(/\s+/).length > 14 || ABERTA.test(q)) return null;
+  if (!s.online) return null;
   const vendaveis = s.produtos.filter((p) => p.disponivel && p.categoria_detalhe?.ativo !== false);
+  // Glúten e lactose saem do cadastro mesmo em pedido aberto ("me indica algo sem
+  // glúten"): é saúde, e o modelo pequeno às vezes "garantia" o que não sabe.
+  if (q.split(/\s+/).length <= 20 && (mode === "totem" || !ABERTA.test(q))) {
+    const dieta = restricaoAlimentar(q, vendaveis) ?? semCarne(q, vendaveis);
+    if (dieta) return dieta;
+  }
+  if (q.split(/\s+/).length > 14 || ABERTA.test(q)) return null;
 
   // Preço e tempo de um item citado pelo nome
   const item = produtoCitado(q, vendaveis);
   if (item && /\b(quanto custa|custa|preco|valor|quanto e|quanto sai)\b/.test(q))
-    return `O **${item.nome}** custa **${brl(item.preco)}** e fica pronto em cerca de ${item.tempo_preparo} min.`;
+    return `**${item.nome}**: **${brl(item.preco)}**, pronto em cerca de ${item.tempo_preparo} min.`;
   if (item && /\b(quanto tempo|demora|tempo de preparo|leva quanto)\b/.test(q))
-    return `O **${item.nome}** fica pronto em cerca de **${item.tempo_preparo} min**.`;
+    return `**${item.nome}** fica pronto em cerca de **${item.tempo_preparo} min**.`;
 
   // Mais caro / mais barato, no geral ou dentro de uma categoria
   const extremo = q.match(/\bmais (car[oa]|barat[oa]|em conta|economic[oa])\b/);
@@ -61,7 +70,7 @@ export function respostaRapida(
     const barato = !extremo[1].startsWith("car");
     const p = barato ? lista[0] : lista[lista.length - 1];
     const onde = categoria ? ` em ${categoria}` : " do cardápio";
-    return `O item mais ${barato ? "barato" : "caro"}${onde} é o **${p.nome}**, por **${brl(p.preco)}**.`;
+    return `Mais ${barato ? "barato" : "caro"}${onde}: **${p.nome}**, por **${brl(p.preco)}**.`;
   }
 
   if (mode === "totem") return null;
@@ -84,21 +93,60 @@ export function respostaRapida(
     ].filter(Boolean).join(" ");
   }
 
-  if (/\b(receita|faturamento|faturou|fatur|ticket medio|vendemos|vendeu)\b/.test(q) && !/\b(semana|mes|ontem|ano|periodo)\b/.test(q)) {
+  // Outro período não está nos indicadores: o modelo explica que só há o dia de hoje.
+  const outroPeriodo = /\b(semana|mes|ontem|ano|periodo|mensal|semanal)\b/.test(q);
+
+  if (/\bmais (vendid|pedid|saiu|sai)|\bcampe(ao|oes) de venda|\bque mais vende/.test(q) && !outroPeriodo) {
+    const top = s.indicadores?.mais_vendidos;
+    if (!s.indicadores || !top) return null;
+    if (!top.length)
+      return "Ainda não há pedido entregue hoje, então não existe ranking de vendas do dia.";
+    const max = top[0].quantidade;
+    const lideres = top.filter((p) => p.quantidade === max).map((p) => `**${p.produto__nome}**`);
+    const un = (n: number) => `${n} ${n === 1 ? "unidade" : "unidades"}`;
+    const lista = lideres.length > 1 ? `${lideres.slice(0, -1).join(", ")} e ${lideres.at(-1)}` : lideres[0];
+    const resto = top.filter((p) => p.quantidade < max).map((p) => `${p.produto__nome} (${p.quantidade})`);
+    return (lideres.length > 1
+      ? `Hoje há empate no topo: ${lista}, com ${un(max)} cada.`
+      : `O mais vendido hoje é ${lista}, com ${un(max)}.`) +
+      (resto.length ? ` Depois: ${resto.join(", ")}.` : "") +
+      " Conta só pedidos entregues.";
+  }
+
+  if (/\b(receita|faturament\w*|fatur\w*|ticket medio|vendemos|vendeu|vendas de hoje|quant[oa]s? pedidos)\b/.test(q) && !outroPeriodo) {
     const ind = s.indicadores;
     if (!ind) return null;
     return `Hoje: **receita de ${brl(ind.receita)}** em ${ind.entregues} pedido(s) entregue(s), ticket médio de **${brl(ind.ticket_medio)}**. ${ind.pedidos_hoje} pedido(s) no dia, ${ind.em_andamento} em andamento. A receita conta só pedidos entregues e não é pagamento confirmado.`;
   }
 
+  // "Qual mesa espera há mais tempo?": o pedido mais antigo da fila do turno.
+  if (/\b(mais tempo|mais antig[oa]|espera mais|esperando mais|primeir[oa] da fila)\b/.test(q) && /\b(mesa|pedido|esper|fila|cozinha)/.test(q)) {
+    const { vivos, esquecidos } = separarFila(s.pedidosAbertos, agora);
+    const nota = esquecidos.length
+      ? ` Fora isso, há ${esquecidos.length} pedido(s) esquecido(s) de turnos anteriores na fila (${esquecidos.map((p) => `#${p.id}`).join(", ")}), que não contam como espera.`
+      : "";
+    const p = vivos[0];
+    if (!p) return `Nenhuma mesa esperando: não há pedido do turno em andamento.${nota}`;
+    const fase: Record<string, string> = { recebido: "ainda não iniciado", preparando: "em preparo", pronto: "pronto, aguardando entrega" };
+    const atrasado = p.status !== "pronto" && p.idade > p.tempo_preparo_estimado;
+    return `A **mesa ${p.mesa_numero}** espera há mais tempo: pedido #${p.id}, aberto há **${formatarDuracao(p.idade)}** (${fase[p.status] ?? p.status}; previsto ${p.tempo_preparo_estimado} min${atrasado ? ", já passou do previsto" : ""}).${nota}`;
+  }
+
   if (/\b(atrasad|parad|demorand|esperando|alerta|pontos? de atencao|problema)/.test(q)) {
-    const cozinha = /\b(atrasad|parad|demorand|esperando|cozinha|pedido)/.test(q)
-      ? alertas.filter((a) => a.area === "cozinha")
-      : alertas;
-    if (!cozinha.length)
-      return /\b(atrasad|parad|demorand|esperando|cozinha|pedido)/.test(q)
-        ? `Nenhum pedido atrasado ou parado agora. ${s.pedidosAbertos.length ? `${s.pedidosAbertos.length} pedido(s) em andamento, todos dentro do tempo.` : "A cozinha está sem pedidos em andamento."}`
+    const linha = (a: Alerta) => `- **${a.texto}.** ${a.acao}.`;
+    if (!/\b(atrasad|parad|demorand|esperando|cozinha|pedido)/.test(q))
+      return alertas.length
+        ? alertas.map(linha).join("\n")
         : "Nenhum ponto de atenção agora: cozinha, salão e cardápio dentro do esperado.";
-    return cozinha.map((a) => `- **${a.texto}.** ${a.acao}.`).join("\n");
+    // Atraso é só da fila do turno; pedido esquecido de outro dia vem à parte.
+    const cozinha = alertas.filter((a) => a.area === "cozinha");
+    const atrasos = cozinha.filter((a) => a.nivel === "alta");
+    const outros = cozinha.filter((a) => a.nivel !== "alta");
+    const { vivos } = separarFila(s.pedidosAbertos, agora);
+    const cabeca = atrasos.length
+      ? atrasos.map(linha).join("\n")
+      : `Nenhum pedido do turno atrasado ou parado agora. ${vivos.length ? `${vivos.length} pedido(s) em andamento, todos dentro do tempo previsto.` : "A cozinha está sem pedidos em andamento."}`;
+    return [cabeca, ...outros.map(linha)].join("\n");
   }
 
   return null;

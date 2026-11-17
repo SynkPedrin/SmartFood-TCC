@@ -5,8 +5,9 @@ import { usePathname, useRouter } from 'next/navigation'
 import { useAuth } from '@/lib/auth/AuthContext'
 
 /**
- * Guarda de rota da área interna. Enquanto a sessão está sendo verificada não
- * mostra nada, e sem sessão manda para /entrar guardando para onde voltar.
+ * Guarda de rota da área interna. Enquanto a sessão está sendo verificada
+ * mostra o esqueleto da gestão; sem sessão manda para /entrar guardando
+ * para onde voltar.
  *
  * A proteção séria é a da API: aqui é só para não exibir tela que não vai
  * funcionar. Quem chamar a API sem token continua levando 401.
@@ -22,15 +23,25 @@ export function ExigeLogin({ children }: { children: React.ReactNode }) {
     }
   }, [carregando, usuario, router, pathname])
 
-  if (carregando) {
+  if (carregando || !usuario) {
     return (
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: '60vh' }}>
-        <span style={{ fontSize: 13, color: 'var(--text-muted)' }}>Verificando sessão…</span>
+      <div className="g-shell" aria-busy="true" aria-label="Verificando sessão">
+        <div className="g-side g-side-esqueleto" aria-hidden>
+          <div className="skeleton g-esq-marca" />
+          {[0, 1, 2, 3, 4, 5].map((i) => <div key={i} className="skeleton g-esq-link" />)}
+        </div>
+        <main className="g-main">
+          <div className="g-conteudo">
+            <div className="skeleton g-esq-banner" />
+            <div className="g-kpis">
+              {[0, 1, 2, 3].map((i) => <div key={i} className="skeleton g-esq-kpi" />)}
+            </div>
+            <span className="g-esq-texto">{carregando ? 'Verificando sessão…' : 'Redirecionando para o acesso…'}</span>
+          </div>
+        </main>
       </div>
     )
   }
-
-  if (!usuario) return null
 
   return <>{children}</>
 }

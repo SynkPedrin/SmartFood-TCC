@@ -13,7 +13,7 @@ interface ModalProps {
   size?: 'sm' | 'md' | 'lg'
 }
 
-const sizes = { sm: 380, md: 480, lg: 580 }
+const sizes = { sm: 420, md: 520, lg: 640 }
 
 export function Modal({ open, onClose, title, children, footer, size = 'md' }: ModalProps) {
   /* Close on Escape */
@@ -44,19 +44,18 @@ export function Modal({ open, onClose, title, children, footer, size = 'md' }: M
           <motion.div
             className="modal-box"
             style={{ maxWidth: sizes[size] }}
-            initial={{ opacity: 0, scale: 0.92, y: 20 }}
+            role="dialog"
+            aria-modal="true"
+            aria-label={title}
+            initial={{ opacity: 0, scale: 0.97, y: 12 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.92, y: 20 }}
-            transition={{ type: 'spring', stiffness: 380, damping: 30 }}
+            exit={{ opacity: 0, scale: 0.97, y: 8 }}
+            transition={{ duration: 0.28, ease: [0.16, 1, 0.3, 1] }}
           >
             <div className="modal-header">
               <span className="modal-title">{title}</span>
-              <button
-                onClick={onClose}
-                className="btn btn-ghost btn-icon btn-sm"
-                style={{ marginLeft: 'auto', flexShrink: 0 }}
-              >
-                <X size={15} />
+              <button onClick={onClose} className="btn btn-quiet btn-icon btn-sm" aria-label="Fechar" title="Fechar (Esc)">
+                <X size={17} />
               </button>
             </div>
 

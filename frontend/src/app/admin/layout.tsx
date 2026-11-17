@@ -4,10 +4,10 @@ import { ExigeLogin } from '@/components/ExigeLogin'
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
   return (
     <ExigeLogin>
-      <div className="admin-shell">
+      <div className="g-shell">
         <AdminSidebar />
-        <main className="admin-main">
-          {children}
+        <main className="g-main">
+          <div className="g-conteudo">{children}</div>
         </main>
       </div>
     </ExigeLogin>

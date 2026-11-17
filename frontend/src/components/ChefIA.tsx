@@ -43,6 +43,18 @@ export default function ChefIA({
   useEffect(() => {
     if (open) inputRef.current?.focus({ preventScroll: true });
   }, [open]);
+  // Ao abrir o chat, o servidor já pede ao modelo que leia o cardápio: a
+  // primeira pergunta do cliente não espera o carregamento.
+  const aqueceu = useRef(false);
+  useEffect(() => {
+    if (!open || aqueceu.current) return;
+    aqueceu.current = true;
+    fetch("/api/ia/aquecer", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ mode: "totem", produtoIds }),
+    }).catch(() => {});
+  }, [open, produtoIds]);
   useEffect(() => {
     if (open && scrollRef.current)
       scrollRef.current.scrollTop = scrollRef.current.scrollHeight;

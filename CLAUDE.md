@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project
 
-SmartFood is a restaurant management system (TCC UniSalesiano 2026). It has a Django REST Framework backend and a Next.js 14 frontend, orchestrated via Docker Compose.
+SmartFood is a restaurant management system (TCC UniSalesiano 2026). It has a Django REST Framework backend and a Next.js 15 frontend, orchestrated via Docker Compose.
 
 ## Commands
 
@@ -68,36 +68,31 @@ Config is 12-factor via `python-decouple`. `DATABASE_URL` takes priority over in
 
 ### Frontend - `frontend/`
 
-Next.js 14 App Router. Pages live in `src/app/`:
+Next.js 15 App Router. Pages live in `src/app/`:
 
 | Route | Page |
 |-------|------|
-| `/` | Dashboard |
-| `/categorias` | Category CRUD |
-| `/produtos` | Product CRUD |
-| `/mesas` | Table management |
+| `/` | Landing page (also the root of the mesa site; the equipe site rewrites `/` to `/equipe`) |
+| `/entrar` | Team access: pick a post (Gestão with password, Cozinha without) |
+| `/equipe` | Root of the team site (same screen as `/entrar`) |
 | `/totem` | Customer ordering (public) |
-| `/cozinha` | Kitchen queue (requires login) |
-| `/admin/pedidos` | Order history and daily numbers |
-| `/entrar` | Team login |
+| `/cozinha` | Kitchen display (no login) |
+| `/admin` | Dashboard; `/admin/pedidos`, `/admin/mesas`, `/admin/cardapio`, `/admin/ia`, `/admin/personalizacao` |
 
-**Data layer**: TanStack Query (staleTime 30 s) wraps all API calls. The axios client and per-resource API helpers are in [frontend/src/lib/api.ts](frontend/src/lib/api.ts). All TypeScript types are in [frontend/src/types/index.ts](frontend/src/types/index.ts).
+`/categorias`, `/produtos`, `/mesas` only redirect to the admin pages.
 
-**Layout**: `RootLayout → Providers (QueryClient + Toaster) → AppShell`. `AppShell` renders three ambient components - `ConstellationBg`, `DynamicIsland`, `CursorTrail` - then a `<main>` for page content.
+**Data layer**: TanStack Query (staleTime 30 s) wraps all API calls. The axios client and per-resource API helpers are in [frontend/src/lib/api.ts](frontend/src/lib/api.ts). All TypeScript types are in [frontend/src/types/index.ts](frontend/src/types/index.ts). Public live counters (mesas, fila aberta) for entry screens: `lib/salao/usePulso.ts`.
 
-**Navigation**: `DynamicIsland` is a floating pill fixed at the top-center. Collapsed it shows the current page icon+label; on hover it expands to show all nav items as magnetic pills (Framer Motion spring + GSAP elastic bounce on route change).
+**Layout**: `RootLayout` (fonts via `next/font`, self-hosted so the demo works offline) → `Providers` (QueryClient, Auth, Brand, Toaster). The admin shell is `components/AdminSidebar.tsx` (dark sidebar, drawer under 900px) inside `app/admin/layout.tsx` with `ExigeLogin`.
 
-### Design system
+### Design system "Frequência"
 
-Sandy/light neo-brutalist theme. Key tokens defined in [frontend/tailwind.config.ts](frontend/tailwind.config.ts):
+Offwhite from the brand video, near-black ink, SF violet `#7b2eff` and mint `#00e0b8` as light, never as fill. Manrope (200 ↔ 800 contrast) + Instrument Serif italic for accent words + JetBrains Mono for numbers.
 
-- **Background**: `#f4ede1` (sand) / `#faf5ee` (surface) / `#ffffff` (elevated)
-- **Brand**: purple `#6d28d9`, cyan `#0891b2`
-- **Shadows**: neo-brutalist hard offset - `shadow-neo` (`4px 4px 0 0 rgba(0,0,0,0.82)`), `shadow-neo-purple`, `shadow-neo-cyan`
-- **Font**: Space Grotesk (sans/display), JetBrains Mono (mono)
-- **Gradients**: `brand-gradient` (135deg purple→cyan), `logo-gradient` (purple→indigo→cyan)
-
-Global CSS and ambient background orbs are in [frontend/src/app/globals.css](frontend/src/app/globals.css).
+- CSS lives in `frontend/src/styles/`, imported in order by [globals.css](frontend/src/app/globals.css): `base.css` (tokens, type, video, motion) → `ui.css` (btn, field, badge, table, modal, segmented, markdown, mascot) → one file per area (`acesso`, `landing`, `shell`, `gestao`, `ia`, `cozinha`, `catalogo`, `totem`). Use the tokens (`--ink`, `--bone`, `--primary`, `--line`, `--r-*`, `--sh-*`); legacy aliases (`--text-primary`, `--border`…) still resolve.
+- Brand assets: `components/marca/SFMark.tsx` (vector SF monogram, optional draw animation) and `components/marca/VideoGradiente.tsx` (`public/video/gradiente.mp4` + poster; pauses off-screen, static under reduced motion). `BrandLogo` uses the SF mark unless the account uploaded a logo.
+- Landing: `components/landing/*` with GSAP + ScrollTrigger (`movimento.ts`: `useGsap`, `useRevelacoes` for `data-reveal="words|fade|mask|rule"`). An inline script in `app/layout.tsx` adds `html.motion` before paint to avoid flashes.
+- White-label accent overrides `--primary` at runtime (`lib/brand/BrandContext.tsx`); primary buttons stay ink.
 
 ### Cérebro (vault Obsidian por conta)
 
@@ -136,7 +131,7 @@ Trocar de conta: **Admin → Personalização → Conta ativa**. Ensinar algo à
 
 `NEXT_PUBLIC_SITE` escolhe o site no build (ver `frontend/src/lib/site.ts` e `frontend/src/middleware.ts`):
 
-- `mesa` → https://smartfood-mesas.vercel.app (projeto Vercel `smart-food-tcc-4k2l`): a raiz é o cardápio do cliente; rotas da equipe redirecionam.
+- `mesa` → https://smartfood-mesas.vercel.app (projeto Vercel `smart-food-tcc-4k2l`): a raiz é a landing page; o QR de cada mesa abre `/totem?mesa=N`; rotas da equipe redirecionam e os links da landing para a equipe usam `daEquipe()` (`NEXT_PUBLIC_EQUIPE_URL`, padrão o site da equipe).
 - `equipe` → https://smartfood-equipe.vercel.app (projeto `smartfood-equipe`): a raiz mostra só **Cozinha** (sem login) e **Gestor** (com senha); `/totem` redireciona.
 - sem valor: tudo junto (desenvolvimento local).
 

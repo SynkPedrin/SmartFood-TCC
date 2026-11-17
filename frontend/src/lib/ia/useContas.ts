@@ -21,6 +21,21 @@ interface Estado {
   carregando: boolean
 }
 
+/**
+ * Saudação do chat de gestão com a persona do cérebro (ia_nome), para a tela não
+ * dizer "assistente do SmartFood" enquanto a IA responde como "Sam".
+ */
+export function saudacaoAdmin(conta?: ContaCerebro | null): string {
+  const quem = conta?.iaNome
+    ? `Sou ${conta.iaNome}, a IA de gestão${conta.nome ? ` de ${conta.nome}` : ''}.`
+    : `Sou a IA de gestão${conta?.nome ? ` de ${conta.nome}` : ' do SmartFood'}.`
+  return `Olá. ${quem}
+
+Consulto ao vivo o cardápio, as mesas, a fila da cozinha e as vendas de hoje. Também analiso o cardápio, escrevo descrições e sugiro promoções só com o que existe.
+
+Escolha uma sugestão ao lado ou escreva sua pergunta.`
+}
+
 /** Lê as contas que têm cérebro no vault. Uma chamada por montagem, sem cache global. */
 export function useContasCerebro(): Estado {
   const [estado, setEstado] = useState<Estado>({ contas: [], disponivel: false, carregando: true })

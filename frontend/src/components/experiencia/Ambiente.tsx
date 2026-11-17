@@ -11,7 +11,8 @@ import { useBrand } from '@/lib/brand/BrandContext'
 export function Ambiente() {
   const { brand, ready } = useBrand()
   const pathname = usePathname()
-  if (!ready || pathname?.startsWith('/cozinha')) return null
+  // Telas de entrada (landing, acesso) e a cozinha têm fundo próprio.
+  if (!ready || pathname === '/' || pathname?.startsWith('/cozinha') || pathname?.startsWith('/entrar') || pathname?.startsWith('/equipe')) return null
 
   return (
     <div className="ambiente" aria-hidden data-fundo={brand.background}>

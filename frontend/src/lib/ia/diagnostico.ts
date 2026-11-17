@@ -1,4 +1,4 @@
-import type { RestaurantSnapshot } from "./context";
+import type { PedidoAberto, RestaurantSnapshot } from "./context";
 
 /**
  * Diagnóstico do restaurante, calculado por regras a partir do snapshot.
@@ -13,6 +13,8 @@ export interface Alerta {
   area: "cozinha" | "salao" | "cardapio" | "vendas";
   texto: string;
   acao: string;
+  /** Pedido (ou primeiro pedido) do alerta: a fila no prompt já o mostra. */
+  pedido?: number;
 }
 
 /** Folga além do tempo previsto antes de chamar de atraso, em minutos. */
@@ -21,35 +23,94 @@ const FOLGA_ATRASO = 10;
 const PRONTO_PARADO = 8;
 /** Mesa ocupada sem pedido por mais que isto pede alguém da equipe. */
 const MESA_SEM_PEDIDO = 15;
+/**
+ * Pedido aberto há mais que isto não é atraso do turno: ficou esquecido na fila
+ * (turno anterior, outro dia). Vira pendência de cadastro, não alarme de cozinha.
+ */
+export const ESQUECIDO_MIN = 4 * 60;
+/** Fuso do restaurante (o mesmo TIME_ZONE do Django). */
+const FUSO = "America/Sao_Paulo";
 
-const minutosDesde = (iso: string | undefined, agora: number) =>
-  iso ? Math.floor((agora - new Date(iso).getTime()) / 60_000) : 0;
+const minutosDesde = (iso: string | undefined, agora: number) => {
+  const t = iso ? new Date(iso).getTime() : NaN;
+  return Number.isFinite(t) ? Math.max(0, Math.floor((agora - t) / 60_000)) : 0;
+};
+
+/** "45 min", "2 h 10 min", "3 dias": nunca "8324 min". */
+export function formatarDuracao(min: number): string {
+  if (min < 90) return `${min} min`;
+  if (min < 24 * 60) {
+    const h = Math.floor(min / 60), m = min % 60;
+    return m ? `${h} h ${m} min` : `${h} h`;
+  }
+  const dias = Math.floor(min / (24 * 60));
+  return dias === 1 ? "1 dia" : `${dias} dias`;
+}
+
+const diaDe = (t: number) => new Date(t).toLocaleDateString("en-CA", { timeZone: FUSO });
+const diaMes = (iso: string) =>
+  new Date(iso).toLocaleDateString("pt-BR", { timeZone: FUSO, day: "2-digit", month: "2-digit" });
+
+/** Pedidos abertos separados entre a fila de verdade e os esquecidos de turnos anteriores. */
+export function separarFila(pedidos: PedidoAberto[], agora = Date.now()) {
+  const vivos: (PedidoAberto & { idade: number })[] = [];
+  const esquecidos: (PedidoAberto & { idade: number })[] = [];
+  for (const p of pedidos) {
+    const idade = minutosDesde(p.criado_em, agora);
+    (idade >= ESQUECIDO_MIN ? esquecidos : vivos).push({ ...p, idade });
+  }
+  // Mais antigo primeiro: é quem espera há mais tempo.
+  vivos.sort((a, b) => b.idade - a.idade);
+  esquecidos.sort((a, b) => a.id - b.id);
+  return { vivos, esquecidos };
+}
+
+/** "de outro dia (desde 11/11)" ou "aberto há 5 h": deixa claro que não é do turno. */
+export function origem(iso: string, agora: number) {
+  return diaDe(new Date(iso).getTime()) === diaDe(agora)
+    ? `aberto há ${formatarDuracao(minutosDesde(iso, agora))}`
+    : `de outro dia (desde ${diaMes(iso)})`;
+}
 
 export function diagnosticar(s: RestaurantSnapshot, agora = Date.now()): Alerta[] {
   const alertas: Alerta[] = [];
+  const { vivos, esquecidos } = separarFila(s.pedidosAbertos, agora);
 
-  // Cozinha
-  for (const p of s.pedidosAbertos) {
-    const idade = minutosDesde(p.criado_em, agora);
+  // Cozinha: só a fila do turno conta como atraso.
+  for (const p of vivos) {
     if (p.status === "pronto") {
       const parado = minutosDesde(p.atualizado_em, agora);
       if (parado >= PRONTO_PARADO)
         alertas.push({
           nivel: "alta",
           area: "cozinha",
-          texto: `Pedido #${p.id} da mesa ${p.mesa_numero} está pronto há ${parado} min`,
+          pedido: p.id,
+          texto: `Pedido #${p.id} da mesa ${p.mesa_numero} está pronto há ${formatarDuracao(parado)}`,
           acao: `Levar à mesa ${p.mesa_numero} e marcar como entregue`,
         });
-    } else if (idade > p.tempo_preparo_estimado + FOLGA_ATRASO) {
+    } else if (p.idade > p.tempo_preparo_estimado + FOLGA_ATRASO) {
       alertas.push({
         nivel: "alta",
         area: "cozinha",
-        texto: `Pedido #${p.id} da mesa ${p.mesa_numero} está há ${idade} min (${p.status === "recebido" ? "ainda não iniciado" : "em preparo"}; previsto ${p.tempo_preparo_estimado} min)`,
+        pedido: p.id,
+        texto: `Pedido #${p.id} da mesa ${p.mesa_numero} está há ${formatarDuracao(p.idade)} (${p.status === "recebido" ? "ainda não iniciado" : "em preparo"}; previsto ${p.tempo_preparo_estimado} min)`,
         acao: p.status === "recebido" ? "Iniciar o preparo agora ou avisar a mesa" : "Priorizar na cozinha e avisar a mesa da demora",
       });
     }
   }
-  const naFila = s.pedidosAbertos.filter((p) => p.status === "recebido").length;
+  if (esquecidos.length) {
+    const ids = esquecidos.map((p) => `#${p.id}`);
+    const lista = ids.length > 6 ? `${ids.slice(0, 5).join(", ")} e mais ${ids.length - 5}` : ids.join(", ");
+    const um = esquecidos.length === 1;
+    alertas.push({
+      nivel: "media",
+      area: "cozinha",
+      pedido: esquecidos[0].id,
+      texto: `${esquecidos.length} pedido${um ? "" : "s"} esquecido${um ? "" : "s"} na fila, ${origem(esquecidos[0].criado_em, agora)}: ${lista}`,
+      acao: "Conferir com a equipe e marcar como entregue ou cancelar; não é atraso do turno atual",
+    });
+  }
+  const naFila = vivos.filter((p) => p.status === "recebido").length;
   if (naFila >= 5)
     alertas.push({
       nivel: "media",
@@ -63,11 +124,20 @@ export function diagnosticar(s: RestaurantSnapshot, agora = Date.now()): Alerta[
   for (const m of s.mesas) {
     if (m.status !== "ocupada" || comPedido.has(m.numero)) continue;
     const ha = minutosDesde(m.atualizado_em, agora);
-    if (ha >= MESA_SEM_PEDIDO)
+    if (ha < MESA_SEM_PEDIDO) continue;
+    // Ocupada desde outro dia sem pedido: alguém esqueceu de liberar, não é cliente esperando.
+    if (m.atualizado_em && diaDe(new Date(m.atualizado_em).getTime()) !== diaDe(agora))
       alertas.push({
         nivel: "media",
         area: "salao",
-        texto: `Mesa ${m.numero} ocupada há ${ha} min sem pedido em andamento`,
+        texto: `Mesa ${m.numero} marcada como ocupada desde ${diaMes(m.atualizado_em)} sem pedido`,
+        acao: `Liberar a mesa ${m.numero} se o cliente já saiu`,
+      });
+    else
+      alertas.push({
+        nivel: "media",
+        area: "salao",
+        texto: `Mesa ${m.numero} ocupada há ${formatarDuracao(ha)} sem pedido em andamento`,
         acao: `Passar na mesa ${m.numero}: oferecer ajuda ou liberar se já saíram`,
       });
   }
@@ -118,7 +188,7 @@ export function diagnosticar(s: RestaurantSnapshot, agora = Date.now()): Alerta[
   // Vendas do dia
   const ind = s.indicadores;
   if (ind) {
-    const cancelados = ind.por_status.find((x) => x.status === "cancelado")?.quantidade ?? 0;
+    const cancelados = ind.por_status?.find((x) => x.status === "cancelado")?.quantidade ?? 0;
     if (cancelados > 0)
       alertas.push({
         nivel: "media",
@@ -139,11 +209,55 @@ export function diagnosticar(s: RestaurantSnapshot, agora = Date.now()): Alerta[
   return alertas.sort((a, b) => ordem[a.nivel] - ordem[b.nivel]);
 }
 
-/** Bloco para o prompt: a IA começa pelo que importa sem precisar calcular. */
+/**
+ * Alertas que mudam durante o serviço (salão, vendas, fila cheia). Os de um pedido
+ * só ficam de fora: a fila já traz o pedido marcado como ATRASADO ou PARADO.
+ * Os de cardápio vão no bloco estável (ver alertasCardapioToContext).
+ */
 export function diagnosticoToContext(alertas: Alerta[]): string {
-  if (!alertas.length) return "DIAGNÓSTICO CALCULADO: nenhum ponto de atenção agora.";
+  const vivos = alertas.filter((a) => !a.pedido && a.area !== "cardapio");
+  if (!vivos.length) return "OUTROS PONTOS DE ATENÇÃO: nenhum.";
   return [
-    "DIAGNÓSTICO CALCULADO (regras sobre os dados ao vivo; prioridade alta primeiro):",
-    ...alertas.map((a) => `- [${a.nivel}] ${a.texto}. Ação: ${a.acao}.`),
+    "OUTROS PONTOS DE ATENÇÃO:",
+    ...vivos.map((a) => `- [${a.nivel}] ${a.texto}. Ação: ${a.acao}.`),
   ].join("\n");
+}
+
+/** Lacunas do cardápio: só mudam quando o cadastro muda, então ficam no prefixo estável. */
+export function alertasCardapioToContext(alertas: Alerta[]): string {
+  const cardapio = alertas.filter((a) => a.area === "cardapio");
+  return cardapio.length
+    ? ["LACUNAS DO CARDÁPIO (calculadas):", ...cardapio.map((a) => `- ${a.texto}. Ação: ${a.acao}.`)].join("\n")
+    : "LACUNAS DO CARDÁPIO: nenhuma.";
+}
+
+/** Quantos pedidos da fila entram no prompt (os mais antigos). */
+const FILA_MAX = 6;
+
+/**
+ * Fila da cozinha com idades já calculadas, mais antigo primeiro, em formato curto:
+ * este bloco vai no fim do prompt e precisa caber na janela que o Ollama reaproveita.
+ */
+export function filaToContext(s: RestaurantSnapshot, agora = Date.now()): string {
+  const { vivos, esquecidos } = separarFila(s.pedidosAbertos, agora);
+  const fase: Record<string, string> = { recebido: "na fila", preparando: "em preparo", pronto: "pronto" };
+  const linhas = [
+    vivos.length
+      ? `FILA DA COZINHA (${vivos.length} do turno; mais antigo primeiro; aberto / previsto):`
+      : "FILA DA COZINHA: nenhum pedido do turno em andamento.",
+    ...vivos.slice(0, FILA_MAX).map((p) => {
+      const parado = p.status === "pronto" ? minutosDesde(p.atualizado_em, agora) : 0;
+      const marca =
+        p.status === "pronto"
+          ? parado >= PRONTO_PARADO ? ` · PARADO há ${formatarDuracao(parado)}` : ""
+          : p.idade > p.tempo_preparo_estimado + FOLGA_ATRASO ? " · ATRASADO" : "";
+      return `- #${p.id} mesa ${p.mesa_numero} · ${fase[p.status] ?? p.status} · ${formatarDuracao(p.idade)} / ${p.tempo_preparo_estimado} min${marca}`;
+    }),
+  ];
+  if (vivos.length > FILA_MAX) linhas.push(`- e mais ${vivos.length - FILA_MAX} pedido(s) mais recentes`);
+  if (esquecidos.length)
+    linhas.push(
+      `ESQUECIDOS DE TURNOS ANTERIORES (pendência de cadastro, não atraso): ${esquecidos.map((p) => `#${p.id}`).join(", ")}, ${origem(esquecidos[0].criado_em, agora)}.`,
+    );
+  return linhas.join("\n");
 }

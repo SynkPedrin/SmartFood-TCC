@@ -1,4 +1,5 @@
 import type { ProdutoSnapshot, RestaurantSnapshot } from "./context";
+import type { Alerta } from "./diagnostico";
 const brl = (v: string) =>
   Number(v).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 export const normalizar = (s: string) =>
@@ -155,6 +156,21 @@ const vazias = new Set([
   "doces",
   "combina",
   "combinar",
+  // Pedido genérico ("me indica um prato pra dividir com um amigo") não é ingrediente.
+  "pra",
+  "indica",
+  "indique",
+  "sugira",
+  "dividir",
+  "compartilhar",
+  "amigo",
+  "amiga",
+  "amigos",
+  "pessoa",
+  "pessoas",
+  "gente",
+  "bom",
+  "boa",
 ]);
 function filtros(q: string): RegExp[] {
   let resto = q.replace(
@@ -182,6 +198,94 @@ function filtros(q: string): RegExp[] {
   }
   return out;
 }
+/**
+ * "Tem opção vegetariana?" / "o que não leva carne?" / "tem algo vegano?": filtra pelo
+ * cadastro com o mesmo critério do assistente local, sem passar pelo modelo.
+ */
+export function semCarne(pergunta: string, produtos: ProdutoSnapshot[]): string | null {
+  const q = normalizar(pergunta);
+  const vegano = /\bvegan/.test(q);
+  if (!vegano && !/vegetarian|(?:sem|nao(?:\s+\w+){0,2})\s+carne\b/.test(q)) return null;
+  // Outra restrição junto ("sem carne até R$ 20", "sem cebola") fica com o fluxo completo.
+  if (orcamento(q) !== null || /\bsem\s+(?!carne)\w+/.test(q.replace(/sem carne/g, ""))) return null;
+  let lista = produtos.filter(
+    (p) => p.disponivel && p.categoria_detalhe?.ativo !== false && vegetariano(p),
+  );
+  if (vegano)
+    lista = lista.filter(
+      (p) =>
+        /vegan/.test(textoProduto(p)) &&
+        !/queijo|leite|ovo|mel\b|manteiga|creme|maionese|parmesao|cheddar/.test(textoProduto(p)),
+    );
+  if (!lista.length)
+    return vegano
+      ? "Não encontrei no cardápio uma opção identificada como vegana. A equipe pode confirmar se algum prato pode ser adaptado."
+      : "Não encontrei no cardápio uma opção sem carne que eu possa indicar pela descrição. A equipe pode confirmar se algum prato pode ser adaptado.";
+  lista.sort((a, b) => Number(a.preco) - Number(b.preco));
+  return (
+    (vegano
+      ? "Estas opções estão identificadas como veganas no cadastro:\n"
+      : "Pela descrição do cardápio, estas opções não levam carne (vegetarianas, não necessariamente veganas):\n") +
+    lista
+      .slice(0, 5)
+      .map((p) => `- **${p.nome}** · ${brl(p.preco)}`)
+      .join("\n") +
+    "\n\nConfirme o preparo com a equipe se a restrição for rígida."
+  );
+}
+
+/** Termos que, na descrição, indicam o ingrediente. Lista conservadora: na dúvida, exclui. */
+const RESTRICOES = {
+  gluten: {
+    nome: "glúten",
+    termos:
+      /\b(pao|paes|brioche|massa|macarrao|espaguete|penne|lasanha|empanad\w*|biscoito|wafer|pizza|trigo|farinha|crosta|nuggets|torrad\w*|burger|hamburguer\w*|cerveja|aveia|cevada|centeio|bolo|cookie|croissant)\b/,
+  },
+  lactose: {
+    nome: "lactose",
+    termos:
+      /\b(queijo|cheddar|coalho|parmesao|mucarela|mussarela|leite|creme|manteiga|sorvete|chantilly|catupiry|requeijao|iogurte|nata|gorgonzola|cream|milk|pizza|nuggets|burger|hamburguer\w*)\b/,
+  },
+} as const;
+
+/**
+ * "O que não tem glúten?" / "Tem algo sem lactose?": responde do cadastro, sem o
+ * modelo. Sem ficha técnica validada, nunca garante; só lista o que a descrição
+ * não cita e manda confirmar com a equipe.
+ */
+export function restricaoAlimentar(pergunta: string, produtos: ProdutoSnapshot[]): string | null {
+  const q = normalizar(pergunta);
+  const chave = /\b(gluten|celiac\w*|trigo)\b/.test(q)
+    ? "gluten"
+    : /\b(lactose|leite|laticinio\w*)\b/.test(q)
+      ? "lactose"
+      : null;
+  if (!chave) return null;
+  const r = RESTRICOES[chave];
+  const lista = produtos
+    .filter(
+      (p) =>
+        p.disponivel &&
+        p.categoria_detalhe?.ativo !== false &&
+        !bebida(p) &&
+        !!p.descricao?.trim() &&
+        !r.termos.test(textoProduto(p)) &&
+        // Combo cita outro item pelo nome ("X-Burger"): vale o mesmo critério do item.
+        !/\bx-/.test(textoProduto(p)),
+    )
+    .sort((a, b) => Number(a.preco) - Number(b.preco))
+    .slice(0, 4);
+  const aviso = `Não temos ficha de alergênicos validada, então não posso garantir que um prato é sem ${r.nome} nem descartar contaminação cruzada. Confirme com a equipe antes de pedir.`;
+  if (!lista.length)
+    return `${aviso}\n\nPela descrição do cardápio, não encontrei prato que deixe de citar ingredientes com ${r.nome}.`;
+  return (
+    `${aviso}\n\nPela descrição, estes itens não citam ingredientes com ${r.nome}:\n` +
+    lista
+      .map((p) => `- **${p.nome}** · ${brl(p.preco)}`)
+      .join("\n")
+  );
+}
+
 /**
  * Pares comida + bebida cujo total cabe no orçamento, já somados. Modelos pequenos
  * erram a soma; com a lista pronta, o modelo só escolhe.
@@ -211,9 +315,25 @@ export function respostaLocal(
   pergunta: string,
   s: RestaurantSnapshot,
   historico: { role: string; content: string }[] = [],
+  alertas: Alerta[] = [],
 ): string {
   const aviso =
-    "**Assistente local** · consulta de dados, sem geração por IA externa.\n\n";
+    mode === "admin"
+      ? "**Assistente local** · o motor de IA não respondeu agora; esta resposta sai direto dos dados do sistema.\n\n"
+      : "**Assistente local** · consulta direta ao cardápio.\n\n";
+  // Panorama do dia: o que o gestor mais precisa quando o motor de IA está fora.
+  const panorama = () => {
+    const i = s.indicadores;
+    const linhas = [
+      i
+        ? `- Hoje: receita de **${brl(i.receita)}** em ${i.entregues} pedido(s) entregue(s), ${i.em_andamento} em andamento.`
+        : "- Indicadores de vendas indisponíveis agora.",
+      ...(alertas.length
+        ? alertas.slice(0, 4).map((a) => `- **${a.texto}.** ${a.acao}.`)
+        : ["- Nenhum ponto de atenção agora."]),
+    ];
+    return `**Situação agora**\n\n${linhas.join("\n")}\n\nAnálises, textos e sugestões voltam assim que o motor de IA responder. Tente de novo em instantes.`;
+  };
   let q = normalizar(pergunta);
   // Refinamentos curtos mantêm o assunto; uma nova pergunta explícita o substitui.
   if (
@@ -236,8 +356,14 @@ export function respostaLocal(
   if (/alerg|gluten|lactose|celiac|intoler/.test(q))
     return (
       aviso +
-      "Não temos uma ficha de alergênicos validada. Confirme ingredientes e risco de contaminação cruzada com a equipe antes de pedir."
+      (restricaoAlimentar(q, s.produtos) ??
+        "Não temos uma ficha de alergênicos validada. Confirme ingredientes e risco de contaminação cruzada com a equipe antes de pedir.")
     );
+  if (
+    mode === "admin" &&
+    /diagnost|atenc|acoes|prioridad|problema|atras|situacao|como esta|resumo da operacao/.test(q)
+  )
+    return aviso + panorama();
   if (/mais pedido|mais vendid|popular/.test(q)) {
     if (mode === "admin" && s.indicadores?.mais_vendidos?.length)
       return (
@@ -346,6 +472,7 @@ export function respostaLocal(
     produtos = produtos.filter((p) =>
       termos.every((t) => t.test(textoProduto(p))),
     );
+  if (!produtos.length && mode === "admin") return aviso + panorama();
   if (!produtos.length)
     return (
       aviso +

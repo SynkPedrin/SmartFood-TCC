@@ -14,7 +14,24 @@ export async function autorizar(
   req: NextRequest,
   mode: "admin" | "totem",
   conta?: string,
-) {
+  opcoes: { degradar?: boolean } = {},
+): Promise<{ error?: Response; conta?: string; contaRecusada?: string }> {
+  const r = await autorizarConta(req, mode, conta);
+  // Conta salva no navegador que não é a desta instalação (ex.: troca antiga em
+  // Personalização): o chat segue com a conta da instalação em vez de falhar.
+  // Gravar memória NÃO degrada: escrever em outra conta tem de ser recusado.
+  if (opcoes.degradar && conta && r.status === 403) {
+    const outra = await autorizarConta(req, mode);
+    if (!outra.error) return { ...outra, contaRecusada: conta };
+  }
+  return r;
+}
+
+async function autorizarConta(
+  req: NextRequest,
+  mode: "admin" | "totem",
+  conta?: string,
+): Promise<{ error?: Response; conta?: string; status?: number }> {
   try {
     const res = await fetch(`${API}/ia/acesso/`, {
       method: "POST",
@@ -26,6 +43,7 @@ export async function autorizar(
     const data = await res.json();
     if (!res.ok)
       return {
+        status: res.status,
         error: Response.json(
           { error: data.error || "Acesso ao assistente indisponível." },
           { status: res.status },

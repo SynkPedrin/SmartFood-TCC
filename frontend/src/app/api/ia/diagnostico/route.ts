@@ -1,6 +1,8 @@
 import { NextRequest } from "next/server";
 import { loadSnapshot } from "@/lib/ia/context";
+import { carregarCerebro } from "@/lib/ia/cerebro";
 import { diagnosticar } from "@/lib/ia/diagnostico";
+import { aquecerSeFrio } from "@/lib/ia/motor";
 import { autorizar, authHeaders } from "@/lib/ia/server";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -11,8 +13,12 @@ export async function GET(req: NextRequest) {
   const snapshot = await loadSnapshot("admin", authHeaders(req));
   if (!snapshot.online)
     return Response.json({ error: "Dados do restaurante indisponíveis." }, { status: 503 });
+  const alertas = diagnosticar(snapshot);
+  // A tela da IA consulta isto a cada minuto: aproveita para manter o prompt de
+  // gestão no cache do Ollama, e a primeira pergunta do gestor sai rápida.
+  aquecerSeFrio("admin", snapshot, await carregarCerebro(acesso.conta!), alertas);
   return Response.json(
-    { alertas: diagnosticar(snapshot), atualizado_em: new Date().toISOString() },
+    { alertas, atualizado_em: new Date().toISOString() },
     { headers: { "Cache-Control": "no-store" } },
   );
 }

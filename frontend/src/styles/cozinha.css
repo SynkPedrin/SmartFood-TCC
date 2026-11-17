@@ -1,0 +1,174 @@
+/* ═══════════════════════════════════════════════════════════════════
+   Cozinha (KDS) — monitor fixo, escuro, legível a dois metros.
+   Cor da coluna identifica a etapa; cor do tempo indica a urgência.
+═══════════════════════════════════════════════════════════════════ */
+
+.kds {
+  --kds-bg: var(--ink);
+  --kds-card: #17171c;
+  --kds-card-2: #1e1e24;
+  --kds-texto: #f4f3ef;
+  --kds-texto-2: rgba(244, 243, 239, .62);
+  --kds-texto-3: rgba(244, 243, 239, .4);
+  --kds-ok: #00e0b8;
+  --kds-atencao: #f5b544;
+  --kds-atraso: #ff6b6b;
+  min-height: 100dvh;
+  display: flex; flex-direction: column;
+  background:
+    radial-gradient(1200px 500px at 10% -10%, rgba(123, 46, 255, .12), transparent 60%),
+    radial-gradient(900px 400px at 100% 0%, rgba(0, 224, 184, .06), transparent 60%),
+    var(--kds-bg);
+  color: var(--kds-texto);
+  color-scheme: dark;
+}
+
+/* ─── Topo ───────────────────────────────────────────────────── */
+.kds-topo {
+  position: sticky; top: 0; z-index: 5;
+  display: flex; align-items: center; gap: 20px;
+  padding: 14px clamp(16px, 2vw, 28px);
+  background: rgba(13, 13, 16, .82);
+  backdrop-filter: blur(16px) saturate(1.3); -webkit-backdrop-filter: blur(16px) saturate(1.3);
+  border-bottom: 1px solid var(--line-inv);
+}
+.kds-marca { display: flex; align-items: center; gap: 14px; }
+.kds-marca div { display: flex; flex-direction: column; line-height: 1.1; }
+.kds-marca strong { font-size: 19px; font-weight: 750; letter-spacing: -.035em; }
+.kds-marca span { font-size: 12.5px; color: var(--kds-texto-3); }
+
+.kds-status { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; flex: 1; justify-content: center; }
+.kds-chip {
+  display: inline-flex; align-items: center; gap: 7px;
+  height: 32px; padding: 0 12px; border-radius: 99px;
+  font-size: 13px; font-weight: 600; white-space: nowrap;
+  color: var(--kds-texto-2); background: rgba(255, 255, 255, .05); border: 1px solid var(--line-inv);
+}
+.kds-chip-vivo { color: var(--kds-ok); border-color: rgba(0, 224, 184, .25); background: rgba(0, 224, 184, .07); }
+.kds-chip-novo { color: #fff; background: rgba(178, 146, 255, .18); border-color: rgba(178, 146, 255, .45); }
+.kds-chip-atraso { color: var(--kds-atraso); background: rgba(255, 107, 107, .1); border-color: rgba(255, 107, 107, .3); }
+.kds-pulso { width: 8px; height: 8px; border-radius: 99px; background: var(--kds-ok); box-shadow: 0 0 0 3px rgba(0, 224, 184, .2); animation: sf-pulso 1.6s ease-in-out infinite; }
+
+.kds-acoes-topo { display: flex; align-items: center; gap: 8px; }
+.kds-relogio { margin-right: 6px; font-family: var(--font-mono); font-size: 22px; font-weight: 500; letter-spacing: -.02em; font-variant-numeric: tabular-nums; color: var(--kds-texto); }
+.kds-btn-topo {
+  display: grid; place-items: center; width: 40px; height: 40px; border-radius: 10px;
+  color: var(--kds-texto-2); background: rgba(255, 255, 255, .04); border: 1px solid var(--line-inv); cursor: pointer;
+  transition: color .2s ease, background .2s ease, border-color .2s ease;
+}
+.kds-btn-topo:hover:not(:disabled) { color: #fff; background: rgba(255, 255, 255, .09); border-color: var(--line-inv-2); }
+.kds-btn-topo:disabled { opacity: .5; cursor: progress; }
+
+/* ─── Colunas ────────────────────────────────────────────────── */
+.kds-colunas { flex: 1; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); min-height: 0; }
+.kds-col { display: flex; flex-direction: column; min-width: 0; border-right: 1px solid var(--line-inv); }
+.kds-col:last-child { border-right: 0; }
+.kds-col-topo {
+  display: flex; align-items: center; gap: 10px;
+  padding: 18px clamp(16px, 1.6vw, 24px) 14px;
+  border-bottom: 1px solid var(--line-inv);
+  box-shadow: inset 0 2px 0 var(--col);
+}
+.kds-col-ponto { width: 9px; height: 9px; border-radius: 99px; background: var(--col); box-shadow: 0 0 14px var(--col); }
+.kds-col-topo h2 { font-size: 15px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--kds-texto); }
+.kds-col-topo b {
+  margin-left: auto; min-width: 34px; height: 30px; padding: 0 10px; display: grid; place-items: center;
+  border-radius: 99px; font-size: 15px; font-weight: 700;
+  background: color-mix(in srgb, var(--col) 16%, transparent); color: var(--col);
+  animation: sf-aparecer .35s var(--ease);
+}
+.kds-col-corpo {
+  flex: 1; overflow-y: auto;
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); align-content: start; gap: 14px;
+  padding: 16px clamp(12px, 1.4vw, 20px) 28px;
+  scrollbar-color: #2f2f36 transparent;
+}
+
+.kds-vazio { grid-column: 1 / -1; display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 64px 16px; color: var(--kds-texto-3); text-align: center; }
+.kds-vazio p { font-size: 14px; }
+
+/* ─── Cartão do pedido ───────────────────────────────────────── */
+.kds-card {
+  --urg: var(--kds-texto-2);
+  position: relative;
+  display: flex; flex-direction: column; gap: 12px;
+  padding: 16px 16px 14px;
+  background: var(--kds-card);
+  border: 1px solid var(--line-inv);
+  border-radius: 16px;
+  box-shadow: inset 3px 0 0 var(--col);
+  transition: border-color .3s ease, box-shadow .3s ease;
+}
+.kds-card.u-ok { --urg: var(--kds-ok); }
+.kds-card.u-atencao { --urg: var(--kds-atencao); }
+.kds-card.u-atrasado { --urg: var(--kds-atraso); border-color: rgba(255, 107, 107, .38); box-shadow: inset 3px 0 0 var(--kds-atraso), 0 0 0 1px rgba(255, 107, 107, .12), 0 18px 40px -20px rgba(255, 107, 107, .45); }
+.kds-card.recente { border-color: rgba(178, 146, 255, .55); animation: kds-chegou 1.4s ease-out 2; }
+@keyframes kds-chegou { 0% { box-shadow: inset 3px 0 0 var(--col), 0 0 0 0 rgba(178, 146, 255, .55); } 100% { box-shadow: inset 3px 0 0 var(--col), 0 0 0 14px rgba(178, 146, 255, 0); } }
+
+.kds-card-topo { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.kds-mesa { display: flex; flex-direction: column; line-height: 1; }
+.kds-mesa small { font-size: 11px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; color: var(--kds-texto-3); margin-bottom: 4px; }
+.kds-mesa strong { font-size: clamp(40px, 3.2vw, 52px); font-weight: 800; letter-spacing: -.05em; }
+
+.kds-tempo { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; text-align: right; }
+.kds-tempo-valor { font-family: var(--font-mono); font-size: 22px; font-weight: 500; letter-spacing: -.02em; color: var(--urg); white-space: nowrap; }
+.kds-tempo-rotulo { font-size: 11.5px; font-weight: 600; letter-spacing: .04em; color: var(--kds-texto-3); }
+.u-atrasado .kds-tempo-rotulo { color: var(--kds-atraso); text-transform: uppercase; letter-spacing: .1em; }
+
+.kds-barra { height: 3px; border-radius: 99px; background: rgba(255, 255, 255, .07); overflow: hidden; }
+.kds-barra i { display: block; height: 100%; border-radius: inherit; background: var(--urg); transition: width .8s var(--ease); }
+
+.kds-meta { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 12px; color: var(--kds-texto-3); }
+.kds-meta span + span::before { content: '·'; margin-right: 10px; }
+.kds-meta .kds-selo-novo { padding: 2px 8px; border-radius: 99px; background: rgba(178, 146, 255, .2); color: #d8ccff; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; font-size: 10.5px; }
+.kds-meta .kds-selo-novo::before { content: none; }
+
+.kds-itens { display: flex; flex-direction: column; margin: 0; padding: 2px 0; list-style: none; border-top: 1px solid var(--line-inv); }
+.kds-itens li { display: flex; align-items: flex-start; gap: 12px; padding: 9px 0; border-bottom: 1px solid var(--line-inv); }
+.kds-itens li:last-child { border-bottom: 0; }
+.kds-qtd { min-width: 34px; height: 26px; display: grid; place-items: center; border-radius: 7px; background: rgba(255, 255, 255, .08); font-family: var(--font-mono); font-size: 14px; font-weight: 500; color: #fff; }
+.kds-item-nome { display: flex; flex-direction: column; gap: 5px; padding-top: 2px; font-size: 16px; font-weight: 600; letter-spacing: -.015em; line-height: 1.3; color: var(--kds-texto); }
+.kds-obs {
+  align-self: flex-start;
+  padding: 4px 9px; border-radius: 7px;
+  font-style: normal; font-size: 13px; font-weight: 600; line-height: 1.35;
+  color: #ffd27a; background: rgba(245, 181, 68, .12); border: 1px solid rgba(245, 181, 68, .25);
+}
+.kds-obs::before { content: 'Obs. '; font-weight: 800; letter-spacing: .02em; }
+.kds-obs-pedido { margin: -4px 0 0; }
+
+.kds-acao {
+  display: flex; align-items: center; justify-content: center; gap: 10px;
+  width: 100%; min-height: 54px; margin-top: 2px;
+  border-radius: 12px; border: 1px solid transparent; cursor: pointer;
+  font: 700 16px/1 var(--font-sans); letter-spacing: -.01em;
+  transition: transform .15s ease, filter .2s ease, background .2s ease, border-color .2s ease;
+}
+.kds-acao:active:not(:disabled) { transform: scale(.985); }
+.kds-acao:disabled { opacity: .5; cursor: progress; }
+.kds-acao-recebido { background: #fff; color: var(--ink); }
+.kds-acao-recebido:hover:not(:disabled) { filter: brightness(.92); }
+.kds-acao-preparando { background: var(--kds-ok); color: #04241e; }
+.kds-acao-preparando:hover:not(:disabled) { filter: brightness(1.08); }
+.kds-acao-pronto { background: transparent; color: var(--kds-texto); border-color: var(--line-inv-2); }
+.kds-acao-pronto:hover:not(:disabled) { background: rgba(255, 255, 255, .06); border-color: rgba(255, 255, 255, .4); }
+
+/* ─── Monitor grande ─────────────────────────────────────────── */
+@media (min-width: 1800px) {
+  .kds-item-nome { font-size: 17px; }
+  .kds-col-corpo { grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); }
+}
+
+/* ─── Tablet e celular ───────────────────────────────────────── */
+@media (max-width: 1100px) {
+  .kds-status { display: none; }
+  .kds-acoes-topo { margin-left: auto; }
+}
+@media (max-width: 860px) {
+  .kds-colunas { grid-template-columns: 1fr; }
+  .kds-col { border-right: 0; border-bottom: 1px solid var(--line-inv); }
+  .kds-col-corpo { overflow: visible; grid-template-columns: 1fr; }
+  .kds-vazio { padding: 28px 16px; }
+  .kds-topo { gap: 10px; }
+  .kds-relogio { font-size: 17px; margin-right: 2px; }
+}

@@ -21,7 +21,7 @@ export const DEFAULT_BRAND: BrandConfig = {
   accountId: 'smartfood-demo',
   name: 'SmartFood',
   logo: null,
-  accent: '#6e56cf',
+  accent: '#7b2eff',
   background: 'dots',
   backgroundImage: null,
 }

@@ -27,23 +27,21 @@ export function Providers({ children }: { children: React.ReactNode }) {
           <Toaster
           position="top-right"
           toastOptions={{
-            style: {
-              background: 'rgba(20,20,30,0.9)',
-              color: '#ffffff',
-              border: '1px solid rgba(255,255,255,0.08)',
-              borderRadius: '14px',
-              backdropFilter: 'blur(16px) saturate(1.4)',
-              WebkitBackdropFilter: 'blur(16px) saturate(1.4)',
-              fontFamily: "'Manrope', sans-serif",
-              fontSize: '14px',
-              fontWeight: 500,
-              padding: '10px 14px',
-              boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.08), 0 20px 40px -14px rgba(14,10,30,0.5)',
-            },
-            success: { iconTheme: { primary: '#10b981', secondary: '#ffffff' } },
-            error: { iconTheme: { primary: '#ef4444', secondary: '#ffffff' } },
-          }}
-        />
+              className: 'sf-toast',
+              style: {
+                background: '#0d0d10',
+                color: '#ffffff',
+                border: '1px solid rgba(255,255,255,0.08)',
+                borderRadius: '12px',
+                fontSize: '14px',
+                fontWeight: 500,
+                padding: '10px 14px',
+                boxShadow: '0 24px 48px -18px rgba(13,13,16,0.55)',
+              },
+              success: { iconTheme: { primary: '#00e0b8', secondary: '#0d0d10' } },
+              error: { iconTheme: { primary: '#ff6b6b', secondary: '#0d0d10' } },
+            }}
+          />
           </BrandProvider>
         </AuthProvider>
       </MotionConfig>

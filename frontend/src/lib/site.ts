@@ -1,8 +1,8 @@
 /**
  * O mesmo código publica dois sites, escolhidos por NEXT_PUBLIC_SITE no build:
  *
- * - `mesa`: o que vai no QR code das mesas. A raiz já é o cardápio do cliente;
- *   cozinha, gestão e login não existem nesse endereço.
+ * - `mesa`: o site público. A raiz é a landing page e o QR code de cada mesa
+ *   abre /totem?mesa=N; cozinha, gestão e login abrem no site da equipe.
  * - `equipe`: o endereço do restaurante. A raiz mostra dois acessos (Cozinha,
  *   sem login, e Gestor, com senha); o cardápio do cliente não abre aqui.
  * - sem valor (`completo`): tudo junto, como no desenvolvimento local.
@@ -19,4 +19,14 @@ export function urlDasMesas(): string {
   const configurado = process.env.NEXT_PUBLIC_MESA_URL?.replace(/\/$/, '')
   if (configurado) return configurado
   return typeof window === 'undefined' ? '' : window.location.origin
+}
+
+/**
+ * Endereço de uma rota da equipe (/entrar, /cozinha...). No site das mesas essas
+ * rotas não existem, então os links da landing abrem o site da equipe.
+ */
+export function daEquipe(rota: string): string {
+  if (MODO_SITE !== 'mesa') return rota
+  const base = (process.env.NEXT_PUBLIC_EQUIPE_URL || 'https://smartfood-equipe.vercel.app').replace(/\/$/, '')
+  return `${base}${rota}`
 }

@@ -13,12 +13,7 @@ export function middleware(req: NextRequest) {
   const { pathname } = req.nextUrl
 
   if (MODO === 'mesa') {
-    // A raiz já é o cardápio; o QR antigo (/totem?mesa=N) continua valendo.
-    if (pathname === '/') {
-      const url = req.nextUrl.clone()
-      url.pathname = '/totem'
-      return NextResponse.rewrite(url)
-    }
+    // A raiz é a landing page; o QR code de cada mesa aponta para /totem?mesa=N.
     if (DA_EQUIPE.test(pathname)) return NextResponse.redirect(new URL('/', req.url))
   }
 

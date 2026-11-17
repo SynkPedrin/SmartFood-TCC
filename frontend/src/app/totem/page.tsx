@@ -23,6 +23,7 @@ import type {
 } from "@/types";
 import ChefIA from "@/components/ChefIA";
 import { SeloConfirmado } from "@/components/experiencia/Celebracao";
+import { VideoGradiente } from "@/components/marca/VideoGradiente";
 import { MODO_SITE } from "@/lib/site";
 import { BrandLogo } from "@/components/BrandLogo";
 import { useBrand } from "@/lib/brand/BrandContext";
@@ -37,6 +38,10 @@ import {
   Search,
   UtensilsCrossed,
   Loader2,
+  Users,
+  LogOut,
+  RotateCw,
+  Check,
 } from "lucide-react";
 type Item = { produto: Produto; qtd: number };
 /** Mesa escolhida nesta aba: recarregar a página não tira o cliente da mesa. */
@@ -46,8 +51,17 @@ const brl = (v: string | number) =>
 const normalizar = (s: string) =>
   s
     .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[̀-ͯ]/g, "")
     .toLowerCase();
+const dois = (n: number) => String(n).padStart(2, "0");
+
+const ETAPAS = [
+  { id: "recebido", nome: "Recebido" },
+  { id: "preparando", nome: "Em preparo" },
+  { id: "pronto", nome: "Pronto" },
+  { id: "entregue", nome: "Entregue" },
+];
+
 function Acompanhamento({ codigo }: { codigo: string }) {
   const { data, isError } = useQuery<{
     status: string;
@@ -57,32 +71,47 @@ function Acompanhamento({ codigo }: { codigo: string }) {
     queryFn: () => api.get(`/acompanhamento/${codigo}/`).then((r) => r.data),
     refetchInterval: 5000,
   });
-  const etapas = ["recebido", "preparando", "pronto", "entregue"];
-  const atual = data ? etapas.indexOf(data.status) : -1;
+  const atual = data ? ETAPAS.findIndex((e) => e.id === data.status) : -1;
   return (
-    <div className="order-progress" aria-live="polite">
-      <p>
-        {isError
-          ? "Não foi possível atualizar o status. Consulte o atendimento."
-          : data?.status === "cancelado"
-            ? "Pedido cancelado. Consulte o atendimento."
-            : data?.status_display || "Atualizando pedido…"}
+    <div className="totem-progresso" aria-live="polite">
+      <p className="totem-progresso-status">
+        {isError ? (
+          "Não foi possível atualizar o status. Consulte o atendimento."
+        ) : data?.status === "cancelado" ? (
+          "Pedido cancelado. Consulte o atendimento."
+        ) : (
+          <>
+            <i className="totem-vivo" aria-hidden />
+            {data?.status_display || "Atualizando pedido…"}
+          </>
+        )}
       </p>
-      <div>
-        {etapas.map((e, i) => (
-          <span
-            key={e}
-            className={
-              atual >= i ? (atual === i ? "complete atual" : "complete") : ""
-            }
+      <ol className="totem-etapas">
+        {ETAPAS.map((e, i) => (
+          <li
+            key={e.id}
+            className={atual > i ? "feita" : atual === i ? "atual" : ""}
+            aria-current={atual === i ? "step" : undefined}
           >
-            {["Recebido", "Em preparo", "Pronto", "Entregue"][i]}
-          </span>
+            <span className="totem-etapa-marca" aria-hidden>
+              {atual > i ? <Check size={12} strokeWidth={3} /> : i + 1}
+            </span>
+            {e.nome}
+          </li>
         ))}
-      </div>
+      </ol>
     </div>
   );
 }
+
+/** Ordem da vitrine: pratos principais primeiro, bebidas por último. */
+const VITRINE = ["burger", "combo", "entrada", "prato", "massa", "pizza", "salada", "infantil", "sobremesa", "bebida"];
+function pesoVitrine(p: Produto): number {
+  const nome = (p.categoria_detalhe?.nome ?? "").toLowerCase();
+  const i = VITRINE.findIndex((c) => nome.includes(c));
+  return i === -1 ? VITRINE.length : i;
+}
+
 export default function TotemPage() {
   const { brand } = useBrand();
   const qc = useQueryClient();
@@ -92,7 +121,7 @@ export default function TotemPage() {
   const [pedido, setPedido] = useState<Pedido | null>(null);
   const [busca, setBusca] = useState("");
   const [categoria, setCategoria] = useState<number | null>(null);
-  const [ordem, setOrdem] = useState("nome");
+  const [ordem, setOrdem] = useState("destaque");
   const [observacao, setObservacao] = useState("");
   const [falhas, setFalhas] = useState<number[]>([]);
   const chave = useRef<string | null>(null);
@@ -191,7 +220,9 @@ export default function TotemPage() {
         ? Number(a.preco) - Number(b.preco)
         : ordem === "tempo"
           ? a.tempo_preparo - b.tempo_preparo
-          : a.nome.localeCompare(b.nome, "pt-BR"),
+          : ordem === "destaque"
+            ? pesoVitrine(a) - pesoVitrine(b) || a.nome.localeCompare(b.nome, "pt-BR")
+            : a.nome.localeCompare(b.nome, "pt-BR"),
     );
   const total = cart.reduce((n, i) => n + Number(i.produto.preco) * i.qtd, 0);
   const quantidade = cart.reduce((n, i) => n + i.qtd, 0);
@@ -266,184 +297,235 @@ export default function TotemPage() {
     setObservacao("");
     chave.current = null;
   }
-  if (!mesa)
+
+  /* ─── 1. Boas-vindas: escolher a mesa ─────────────────────────── */
+  if (!mesa) {
+    const livres = mesaQuery.data?.results.filter((m) => m.status === "disponivel") ?? [];
+    const ocupadas = mesaQuery.data?.results.filter((m) => m.status === "ocupada") ?? [];
     return (
-      <main className="table-welcome com-wallpaper">
-        {MODO_SITE !== "mesa" && (
-          <Link href="/" className="btn btn-ghost welcome-back">
-            <ArrowLeft size={16} /> Início
-          </Link>
-        )}
-        <div className="marca-moldura">
-          <BrandLogo size={56} />
-        </div>
-        <h1>Escolha sua mesa</h1>
-        <p>Selecione a mesa em que você está para ver o cardápio de {brand.name}.</p>
-        {mesaQuery.isError ? (
-          <div className="error-state" role="alert">
-            Não foi possível consultar as mesas.{" "}
-            <button
-              className="btn btn-ghost"
-              onClick={() => mesaQuery.refetch()}
-            >
-              Tentar novamente
-            </button>
-          </div>
-        ) : mesaQuery.isLoading ? (
-          <div
-            className="skeleton"
-            style={{ height: 150, width: "100%", maxWidth: 700 }}
-          />
-        ) : (
-          <div className="table-options">
-            {mesaQuery.data?.results
-              .filter((m) => m.status === "disponivel")
-              .map((m) => (
-                <button
-                  key={m.id}
-                  className="table-option"
-                  disabled={sentar.isPending}
-                  onClick={() => sentar.mutate(m)}
-                >
-                  <span>MESA</span>
-                  <strong>{String(m.numero).padStart(2, "0")}</strong>
-                  <small>
-                    {m.capacidade} lugares <i /> Disponível
-                  </small>
-                </button>
-              ))}
-          </div>
-        )}
-        {!mesaQuery.isLoading &&
-          !mesaQuery.isError &&
-          !mesaQuery.data?.results.some((m) => m.status === "disponivel") && (
-            <p>Nenhuma mesa livre no momento. Consulte o atendimento.</p>
+      <main className="totem-palco">
+        <VideoGradiente className="totem-palco-video" />
+        <header className="totem-palco-topo">
+          <span className="totem-marca">
+            <BrandLogo size={34} />
+            <strong>{brand.name}</strong>
+          </span>
+          {MODO_SITE !== "mesa" && (
+            <Link href="/" className="totem-voltar">
+              <ArrowLeft size={15} /> Início
+            </Link>
           )}
-        {!!mesaQuery.data?.results.some((m) => m.status === "ocupada") && (
-          <div className="table-rejoin">
-            <span>Já está sentado? Entre na sua mesa:</span>
-            <div>
-              {mesaQuery.data.results
-                .filter((m) => m.status === "ocupada")
-                .map((m) => (
-                  <button
-                    key={m.id}
-                    className="btn btn-ghost"
-                    disabled={sentar.isPending}
-                    onClick={() => sentar.mutate(m)}
-                  >
-                    Mesa {String(m.numero).padStart(2, "0")}
-                  </button>
-                ))}
-            </div>
-          </div>
-        )}
-        <small className="welcome-note">
-          Ou acesse pelo QR code da mesa para continuar pedindo.
-        </small>
-      </main>
-    );
-  if (pedido)
-    return (
-      <main className="table-welcome success-view">
-        <SeloConfirmado />
-        <h1>Pedido enviado para a cozinha</h1>
-        <p>
-          Pedido <strong>#{pedido.id}</strong> · Mesa{" "}
-          {String(mesa.numero).padStart(2, "0")}. Acompanhe o preparo abaixo.
-        </p>
-        {pedido.acompanhamento && (
-          <Acompanhamento codigo={pedido.acompanhamento} />
-        )}
-        <div className="order-summary">
-          {cart.map((i) => (
-            <div key={i.produto.id}>
+        </header>
+
+        <section className="totem-boas-vindas">
+          <div className="totem-boas-vindas-texto">
+            <span className="rotulo">Cardápio digital</span>
+            <h1>
+              <span className="t-thin">Bem-vindo.</span>
               <span>
-                {i.qtd} × {i.produto.nome}
+                Escolha sua <em className="t-serif">mesa</em>.
               </span>
-              <strong>{brl(Number(i.produto.preco) * i.qtd)}</strong>
-            </div>
-          ))}
-          <div>
-            <span>Total enviado</span>
-            <strong>{brl(total)}</strong>
+            </h1>
+            <p>
+              Você monta o pedido no celular e ele vai direto para a cozinha de {brand.name}. Sem fila, sem espera
+              pelo garçom.
+            </p>
           </div>
-        </div>
-        <p className="welcome-note">
-          O pagamento é combinado com o atendimento.
-        </p>
-        <button
-          className="btn btn-primary"
-          onClick={() => {
-            setCart([]);
-            setPedido(null);
-            setObservacao("");
-            chave.current = null;
-          }}
-        >
-          Pedir mais <Plus size={16} />
-        </button>
-        <button className="btn btn-ghost" onClick={sair}>
-          Voltar às mesas
-        </button>
-      </main>
-    );
-  return (
-    <main className="menu-page">
-      <header className="menu-top">
-        <Link href="/" aria-label="Voltar ao início">
-          <BrandLogo size={44} />
-        </Link>
-        <div>
-          <strong>{brand.name}</strong>
-          <span>Cardápio da casa</span>
-        </div>
-        <span className="table-badge">
-          Mesa {String(mesa.numero).padStart(2, "0")}
-        </span>
-        <button
-          className="btn btn-ghost btn-icon"
-          aria-label="Trocar mesa"
-          onClick={() => {
-            if (!cart.length || confirm("Trocar mesa e limpar o pedido?"))
-              sair();
-          }}
-        >
-          <ArrowLeft size={18} />
-        </button>
-      </header>
-      <div className="menu-container">
-        <section className="menu-intro">
-          <div>
-            <span className="eyebrow">{brand.name}</span>
-            <h1>Cardápio</h1>
-            <p>Peça direto da mesa. O tempo de preparo aparece em cada prato.</p>
-          </div>
-          <div className="menu-info">
-            <Clock size={20} />
-            <div>
-              <strong>Preparado na hora</strong>
-              <span>Tempo estimado em cada opção</span>
-            </div>
+
+          <div className="totem-mesas-caixa">
+            {mesaQuery.isError ? (
+              <div className="totem-aviso" role="alert">
+                <p>Não foi possível consultar as mesas.</p>
+                <button className="btn btn-ghost btn-sm" onClick={() => mesaQuery.refetch()}>
+                  <RotateCw size={14} /> Tentar novamente
+                </button>
+              </div>
+            ) : mesaQuery.isLoading ? (
+              <div className="totem-mesas">
+                {[1, 2, 3, 4, 5, 6].map((i) => (
+                  <div key={i} className="skeleton totem-mesa-esqueleto" />
+                ))}
+              </div>
+            ) : (
+              <>
+                <div className="totem-mesas-cabeca">
+                  <strong>Mesas livres</strong>
+                  <span className="num">{livres.length}</span>
+                </div>
+                {livres.length ? (
+                  <div className="totem-mesas">
+                    {livres.map((m) => (
+                      <button
+                        key={m.id}
+                        className="totem-mesa"
+                        disabled={sentar.isPending}
+                        onClick={() => sentar.mutate(m)}
+                        aria-label={`Mesa ${dois(m.numero)}, ${m.capacidade} lugares`}
+                      >
+                        <span className="totem-mesa-rotulo">Mesa</span>
+                        <strong className="num">{dois(m.numero)}</strong>
+                        <small>
+                          <Users size={12} /> {m.capacidade} lugares
+                        </small>
+                        <ArrowRight className="totem-mesa-seta" size={16} aria-hidden />
+                      </button>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="totem-sem-mesa">Nenhuma mesa livre no momento. Consulte o atendimento.</p>
+                )}
+                {!!ocupadas.length && (
+                  <div className="totem-reentrar">
+                    <span>Já está sentado? Volte para a sua mesa</span>
+                    <div>
+                      {ocupadas.map((m) => (
+                        <button
+                          key={m.id}
+                          className="totem-chip"
+                          disabled={sentar.isPending}
+                          onClick={() => sentar.mutate(m)}
+                        >
+                          Mesa {dois(m.numero)}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </>
+            )}
           </div>
         </section>
-        {!!pedidosDaMesa.data?.pedidos.length && (
-          <section className="table-orders" aria-live="polite">
-            <strong>Pedidos da mesa {String(mesa.numero).padStart(2, "0")}</strong>
-            {pedidosDaMesa.data.pedidos.map((p) => (
-              <div key={p.id}>
+        <footer className="totem-palco-rodape">Ou aponte a câmera para o QR code da sua mesa.</footer>
+      </main>
+    );
+  }
+
+  /* ─── 3. Pedido enviado ───────────────────────────────────────── */
+  if (pedido)
+    return (
+      <main className="totem-palco totem-palco-sucesso">
+        <VideoGradiente className="totem-palco-video" variante="espelhado" />
+        <section className="totem-sucesso">
+          <SeloConfirmado tamanho={60} />
+          <span className="rotulo menta">Pedido #{pedido.id} · Mesa {dois(mesa.numero)}</span>
+          <h1>
+            Pedido na <em className="t-serif">cozinha</em>.
+          </h1>
+          <p>A equipe já recebeu. Acompanhe o preparo por aqui, a tela se atualiza sozinha.</p>
+          {pedido.acompanhamento && <Acompanhamento codigo={pedido.acompanhamento} />}
+          <div className="totem-resumo">
+            {cart.map((i) => (
+              <div key={i.produto.id}>
                 <span>
-                  #{p.id} ·{" "}
+                  <b className="num">{i.qtd}×</b> {i.produto.nome}
+                </span>
+                <span className="num">{brl(Number(i.produto.preco) * i.qtd)}</span>
+              </div>
+            ))}
+            <div className="totem-resumo-total">
+              <span>Total enviado</span>
+              <strong className="num">{brl(total)}</strong>
+            </div>
+          </div>
+          <div className="totem-sucesso-acoes">
+            <button
+              className="btn btn-primary btn-lg"
+              onClick={() => {
+                setCart([]);
+                setPedido(null);
+                setObservacao("");
+                chave.current = null;
+              }}
+            >
+              <Plus size={17} /> Pedir mais
+            </button>
+            <button className="btn btn-ghost btn-lg" onClick={sair}>
+              Voltar às mesas
+            </button>
+          </div>
+          <small className="totem-nota">O pagamento é combinado com o atendimento.</small>
+        </section>
+      </main>
+    );
+
+  /* ─── 2. Cardápio ─────────────────────────────────────────────── */
+  return (
+    <main className="totem-cardapio">
+      <header className="totem-topo">
+        <div className="totem-topo-linha">
+          <Link href={MODO_SITE === "mesa" ? "/totem" : "/"} className="totem-marca" aria-label="Voltar ao início">
+            <BrandLogo size={30} />
+            <strong>{brand.name}</strong>
+          </Link>
+          <span className="totem-mesa-selo">
+            <i aria-hidden /> Mesa {dois(mesa.numero)}
+          </span>
+          <button
+            className="btn btn-quiet btn-sm totem-trocar"
+            aria-label="Trocar mesa"
+            title="Trocar mesa"
+            onClick={() => {
+              if (!cart.length || confirm("Trocar mesa e limpar o pedido?")) sair();
+            }}
+          >
+            <LogOut size={16} />
+            <span>Trocar mesa</span>
+          </button>
+        </div>
+        <nav className="totem-categorias" aria-label="Categorias do cardápio">
+          <button onClick={() => setCategoria(null)} className={!categoria ? "selected" : ""} aria-pressed={!categoria}>
+            {!categoria && <PilulaAtiva />}
+            <span>Todos</span>
+            <small className="num">{produtos.length}</small>
+          </button>
+          {categorias.map((c) => (
+            <button
+              key={c.id}
+              onClick={() => setCategoria(c.id)}
+              className={categoria === c.id ? "selected" : ""}
+              aria-pressed={categoria === c.id}
+            >
+              {categoria === c.id && <PilulaAtiva />}
+              <span>{c.nome}</span>
+            </button>
+          ))}
+        </nav>
+      </header>
+
+      <div className="totem-conteudo">
+        <section className="totem-intro">
+          <div>
+            <span className="rotulo">{brand.name} · Mesa {dois(mesa.numero)}</span>
+            <h1>
+              O que vai ser <em className="t-serif">hoje</em>?
+            </h1>
+          </div>
+          <p>
+            <Clock size={15} aria-hidden /> Tudo preparado na hora. O tempo estimado aparece em cada prato.
+          </p>
+        </section>
+
+        {!!pedidosDaMesa.data?.pedidos.length && (
+          <section className="totem-pedidos-mesa" aria-live="polite">
+            <header>
+              <strong>Pedidos da mesa</strong>
+              <span>Atualiza sozinho</span>
+            </header>
+            {pedidosDaMesa.data.pedidos.map((p) => (
+              <div key={p.id} className="totem-pedido-linha">
+                <span className="num totem-pedido-id">#{p.id}</span>
+                <span className="totem-pedido-itens">
                   {p.itens.map((i) => `${i.quantidade}× ${i.nome}`).join(", ")}
                 </span>
-                <em className={`status-${p.status}`}>{p.status_display}</em>
+                <em className={`totem-status totem-status-${p.status}`}>{p.status_display}</em>
               </div>
             ))}
           </section>
         )}
-        <div className="menu-toolbar">
-          <label className="menu-search">
-            <Search size={18} />
+
+        <div className="totem-ferramentas">
+          <label className="totem-busca">
+            <Search size={17} aria-hidden />
             <input
               value={busca}
               onChange={(e) => setBusca(e.target.value)}
@@ -457,119 +539,94 @@ export default function TotemPage() {
             )}
           </label>
           <select
+            className="field totem-ordem"
             value={ordem}
             onChange={(e) => setOrdem(e.target.value)}
             aria-label="Ordenar cardápio"
           >
+            <option value="destaque">Destaques da casa</option>
             <option value="nome">Nome do prato</option>
             <option value="preco">Menor preço</option>
             <option value="tempo">Mais rápido</option>
           </select>
         </div>
-        <nav className="menu-categories" aria-label="Categorias do cardápio">
-          <button
-            onClick={() => setCategoria(null)}
-            className={!categoria ? "selected" : ""}
-          >
-            {!categoria && <PilulaAtiva />}
-            Todos <span>{produtos.length}</span>
-          </button>
-          {categorias.map((c) => (
-            <button
-              key={c.id}
-              onClick={() => setCategoria(c.id)}
-              className={categoria === c.id ? "selected" : ""}
-            >
-              {categoria === c.id && <PilulaAtiva />}
-              {c.nome}
-            </button>
-          ))}
-        </nav>
+
         {produtosQuery.isError ? (
-          <div className="error-state" role="alert">
-            Não foi possível carregar o cardápio.{" "}
-            <button
-              className="btn btn-ghost"
-              onClick={() => produtosQuery.refetch()}
-            >
-              Tentar novamente
+          <div className="empty">
+            <div className="empty-icon">
+              <UtensilsCrossed size={22} />
+            </div>
+            <p className="empty-title">Não foi possível carregar o cardápio</p>
+            <p className="empty-desc">Verifique a conexão e tente de novo.</p>
+            <button className="btn btn-ghost btn-sm" onClick={() => produtosQuery.refetch()}>
+              <RotateCw size={14} /> Tentar novamente
             </button>
           </div>
         ) : produtosQuery.isLoading ? (
-          <div className="menu-grid">
-            {[1, 2, 3, 4].map((i) => (
-              <div key={i} className="skeleton" style={{ height: 380 }} />
+          <div className="totem-grade">
+            {[1, 2, 3, 4, 5, 6].map((i) => (
+              <div key={i} className="totem-prato totem-prato-esqueleto">
+                <div className="skeleton totem-foto" />
+                <div className="skeleton" style={{ height: 18, width: "60%", margin: "18px 18px 10px" }} />
+                <div className="skeleton" style={{ height: 12, width: "85%", margin: "0 18px 22px" }} />
+              </div>
             ))}
           </div>
         ) : !filtrados.length ? (
-          <div className="menu-empty">
-            <UtensilsCrossed size={34} />
-            <h2>Nenhuma opção encontrada</h2>
-            <p>Experimente outra busca ou categoria.</p>
+          <div className="empty">
+            <div className="empty-icon">
+              <Search size={22} />
+            </div>
+            <p className="empty-title">Nenhuma opção encontrada</p>
+            <p className="empty-desc">Experimente outra busca ou categoria.</p>
             <button
-              className="btn btn-ghost"
+              className="btn btn-ghost btn-sm"
               onClick={() => {
                 setBusca("");
                 setCategoria(null);
               }}
             >
-              Ver cardápio
+              Ver o cardápio todo
             </button>
           </div>
         ) : (
-          <div className="menu-grid">
+          <div className="totem-grade">
             {filtrados.map((p) => {
               const item = cart.find((i) => i.produto.id === p.id);
               return (
-                <article className="food-card" key={p.id}>
-                  <div className="food-photo">
+                <article className={`totem-prato ${item ? "no-pedido" : ""}`} key={p.id}>
+                  <div className="totem-foto">
                     <img
                       src={imagemUrl(fotoCardapio(p))}
                       alt={p.nome}
-                      onError={() =>
-                        setFalhas((prev) =>
-                          prev.includes(p.id) ? prev : [...prev, p.id],
-                        )
-                      }
+                      onError={() => setFalhas((prev) => (prev.includes(p.id) ? prev : [...prev, p.id]))}
                       loading="lazy"
                     />
-                    <span>
-                      <Clock size={12} />
-                      {p.tempo_preparo} min
+                    <span className="totem-tempo">
+                      <Clock size={12} aria-hidden /> {p.tempo_preparo} min
                     </span>
+                    {item && (
+                      <span className="totem-no-pedido num" aria-label={`${item.qtd} no pedido`}>
+                        {item.qtd}
+                      </span>
+                    )}
                   </div>
-                  <div className="food-body">
-                    <span className="food-category">
-                      {p.categoria_detalhe?.nome}
-                    </span>
+                  <div className="totem-prato-corpo">
+                    <span className="totem-prato-categoria">{p.categoria_detalhe?.nome}</span>
                     <h2>{p.nome}</h2>
                     <p>{p.descricao}</p>
-                    <div className="food-footer">
-                      <strong>{brl(p.preco)}</strong>
+                    <div className="totem-prato-rodape">
+                      <strong className="num">{brl(p.preco)}</strong>
                       {item ? (
-                        <div className="quantity-control">
-                          <button
-                            aria-label={`Diminuir ${p.nome}`}
-                            onClick={() => quantidadeItem(p.id, -1)}
-                          >
-                            <Minus size={15} />
-                          </button>
-                          <span>{item.qtd}</span>
-                          <button
-                            disabled={item.qtd >= 99}
-                            aria-label={`Aumentar ${p.nome}`}
-                            onClick={() => quantidadeItem(p.id, 1)}
-                          >
-                            <Plus size={15} />
-                          </button>
-                        </div>
+                        <Quantidade
+                          nome={p.nome}
+                          qtd={item.qtd}
+                          onMenos={() => quantidadeItem(p.id, -1)}
+                          onMais={() => quantidadeItem(p.id, 1)}
+                        />
                       ) : (
-                        <button
-                          className="food-add"
-                          onClick={() => adicionar(p)}
-                          aria-label={`Adicionar ${p.nome}`}
-                        >
-                          <Plus size={17} /> Adicionar
+                        <button className="totem-adicionar" onClick={() => adicionar(p)} aria-label={`Adicionar ${p.nome}`}>
+                          <Plus size={16} /> Adicionar
                         </button>
                       )}
                     </div>
@@ -579,95 +636,74 @@ export default function TotemPage() {
             })}
           </div>
         )}
-        <footer className="menu-footnote">
-          Preços em reais · Consulte a equipe sobre alergênicos e restrições
-          alimentares.
+        <footer className="totem-rodape">
+          Preços em reais. Consulte a equipe sobre alergênicos e restrições alimentares.
         </footer>
       </div>
+
       {!!quantidade && (
-        <div className="cart-dock">
-          <div>
-            <span className="doca-sacola">
-              <ShoppingBag size={20} />
-              <b className="doca-qtd">
-                {quantidade}
-              </b>
+        <div className="totem-doca">
+          <button className="totem-doca-botao" onClick={() => setAberto(true)}>
+            <span className="totem-doca-sacola">
+              <ShoppingBag size={19} />
+              <b className="num">{quantidade}</b>
             </span>
-            <span>
-              <strong>
-                {quantidade} {quantidade === 1 ? "item" : "itens"} no pedido
-              </strong>
-              <small>Mesa {mesa.numero}</small>
+            <span className="totem-doca-texto">
+              <strong>Ver pedido</strong>
+              <small>
+                {quantidade} {quantidade === 1 ? "item" : "itens"} · Mesa {dois(mesa.numero)}
+              </small>
             </span>
-            <strong>{brl(total)}</strong>
-          </div>
-          <button onClick={() => setAberto(true)}>
-            Revisar pedido <ArrowRight size={17} />
+            <strong className="totem-doca-total num">{brl(total)}</strong>
+            <ArrowRight size={18} aria-hidden />
           </button>
         </div>
       )}
+
       <ChefIA raised={!!quantidade} produtoIds={produtos.map((p) => p.id)} />
+
       {aberto && (
-        <div
-          className="cart-overlay"
-          onClick={() => !enviar.isPending && setAberto(false)}
-        >
+        <div className="totem-sacola-fundo" onClick={() => !enviar.isPending && setAberto(false)}>
           <section
-            className="cart-panel"
+            className="totem-sacola"
             role="dialog"
             aria-modal="true"
             aria-labelledby="cart-title"
             onClick={(e) => e.stopPropagation()}
           >
-            <header>
+            <header className="totem-sacola-cabeca">
               <div>
-                <span className="eyebrow">MESA {mesa.numero}</span>
+                <span className="rotulo">Mesa {dois(mesa.numero)}</span>
                 <h2 id="cart-title">Seu pedido</h2>
               </div>
-              <button
-                className="btn btn-ghost btn-icon"
-                aria-label="Fechar pedido"
-                onClick={() => setAberto(false)}
-              >
-                <X size={20} />
+              <button className="btn btn-ghost btn-icon btn-sm" aria-label="Fechar pedido" onClick={() => setAberto(false)}>
+                <X size={18} />
               </button>
             </header>
-            <div className="cart-items">
+            <div className="totem-sacola-itens">
               {cart.length ? (
                 cart.map((i) => (
-                  <div className="cart-item" key={i.produto.id}>
-                    <img
-                      src={imagemUrl(fotoCardapio(i.produto))}
-                      alt={i.produto.nome}
-                    />
+                  <div className="totem-sacola-item" key={i.produto.id}>
+                    <img src={imagemUrl(fotoCardapio(i.produto))} alt="" />
                     <div>
                       <strong>{i.produto.nome}</strong>
-                      <span>{brl(Number(i.produto.preco) * i.qtd)}</span>
+                      <span className="num">{brl(Number(i.produto.preco) * i.qtd)}</span>
                     </div>
-                    <div className="quantity-control">
-                      <button
-                        disabled={enviar.isPending}
-                        aria-label={`Diminuir ${i.produto.nome}`}
-                        onClick={() => quantidadeItem(i.produto.id, -1)}
-                      >
-                        <Minus size={14} />
-                      </button>
-                      <span>{i.qtd}</span>
-                      <button
-                        disabled={enviar.isPending || i.qtd >= 99}
-                        aria-label={`Aumentar ${i.produto.nome}`}
-                        onClick={() => quantidadeItem(i.produto.id, 1)}
-                      >
-                        <Plus size={14} />
-                      </button>
-                    </div>
+                    <Quantidade
+                      pequeno
+                      nome={i.produto.nome}
+                      qtd={i.qtd}
+                      desativado={enviar.isPending}
+                      onMenos={() => quantidadeItem(i.produto.id, -1)}
+                      onMais={() => quantidadeItem(i.produto.id, 1)}
+                    />
                   </div>
                 ))
               ) : (
-                <p>Seu pedido está vazio. Escolha um prato no cardápio.</p>
+                <p className="totem-sacola-vazia">Seu pedido está vazio. Escolha um prato no cardápio.</p>
               )}
-              <label className="cart-note">
-                Alguma observação?
+              <label className="totem-observacao">
+                <span>Alguma observação?</span>
                 <textarea
                   className="field"
                   rows={3}
@@ -678,17 +714,17 @@ export default function TotemPage() {
                     setObservacao(e.target.value);
                     chave.current = null;
                   }}
-                  placeholder="Ex.: sem cebola. Confirme alergias com o atendimento."
+                  placeholder="Ex.: sem cebola, ponto da carne. Confirme alergias com o atendimento."
                 />
               </label>
             </div>
-            <footer>
-              <div>
+            <footer className="totem-sacola-rodape">
+              <div className="totem-sacola-total">
                 <span>Total do pedido</span>
-                <strong>{brl(total)}</strong>
+                <strong className="num">{brl(total)}</strong>
               </div>
               <button
-                className="btn btn-primary"
+                className="btn btn-primary btn-lg btn-block"
                 disabled={!cart.length || enviar.isPending}
                 onClick={finalizar}
               >
@@ -702,9 +738,7 @@ export default function TotemPage() {
                   </>
                 )}
               </button>
-              <small>
-                Revise os itens antes de confirmar. Pagamento com o atendimento.
-              </small>
+              <small>Revise os itens antes de confirmar. Pagamento com o atendimento.</small>
             </footer>
           </section>
         </div>
@@ -713,13 +747,43 @@ export default function TotemPage() {
   );
 }
 
+function Quantidade({
+  nome,
+  qtd,
+  onMenos,
+  onMais,
+  desativado = false,
+  pequeno = false,
+}: {
+  nome: string;
+  qtd: number;
+  onMenos: () => void;
+  onMais: () => void;
+  desativado?: boolean;
+  pequeno?: boolean;
+}) {
+  return (
+    <div className={`totem-qtd ${pequeno ? "pequeno" : ""}`}>
+      <button disabled={desativado} aria-label={`Diminuir ${nome}`} onClick={onMenos}>
+        <Minus size={pequeno ? 14 : 15} />
+      </button>
+      <span className="num" aria-live="polite">
+        {qtd}
+      </span>
+      <button disabled={desativado || qtd >= 99} aria-label={`Aumentar ${nome}`} onClick={onMais}>
+        <Plus size={pequeno ? 14 : 15} />
+      </button>
+    </div>
+  );
+}
+
 /** Fundo da categoria escolhida: desliza de um botão para o outro. */
 function PilulaAtiva() {
   return (
     <motion.span
       layoutId="categoria-ativa"
-      className="cat-ativa"
-      transition={{ duration: 0.2, ease: [0.2, 0.7, 0.2, 1] }}
+      className="totem-cat-ativa"
+      transition={{ duration: 0.28, ease: [0.16, 1, 0.3, 1] }}
       aria-hidden
     />
   );

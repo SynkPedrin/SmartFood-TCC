@@ -84,3 +84,80 @@ test('diagnóstico aponta atraso, prato parado e mesa sem pedido',()=>{
  assert.doesNotMatch(textos,/Mesa 3 ocupada/)
  assert.equal(d[0].nivel,'alta')
 })
+
+// ── Pedidos esquecidos, tempos legíveis e respostas instantâneas novas ──
+const {formatarDuracao,filaToContext}=require('../src/lib/ia/diagnostico.ts')
+test('tempo acima de 90 min vira horas e dias',()=>{
+ assert.equal(formatarDuracao(45),'45 min')
+ assert.equal(formatarDuracao(130),'2 h 10 min')
+ assert.equal(formatarDuracao(180),'3 h')
+ assert.equal(formatarDuracao(8324),'5 dias')
+})
+const fila={...salao,mesas:[],pedidosAbertos:[
+ {id:74,mesa_numero:1,status:'preparando',quantidade_itens:2,tempo_preparo_estimado:18,criado_em:minAtras(8324),atualizado_em:minAtras(8320)},
+ {id:70,mesa_numero:1,status:'pronto',quantidade_itens:2,tempo_preparo_estimado:25,criado_em:minAtras(8350),atualizado_em:minAtras(8340)},
+ {id:84,mesa_numero:5,status:'preparando',quantidade_itens:5,tempo_preparo_estimado:18,criado_em:minAtras(33),atualizado_em:minAtras(20)},
+ {id:89,mesa_numero:6,status:'recebido',quantidade_itens:3,tempo_preparo_estimado:12,criado_em:minAtras(5),atualizado_em:minAtras(5)}]}
+test('pedido de outro dia vira esquecido, não atraso de 8324 min',()=>{
+ const d=diagnosticar(fila,agora)
+ const textos=d.map(a=>a.texto).join(' | ')
+ assert.doesNotMatch(textos,/8324|8350|8340/)
+ assert.match(textos,/2 pedidos esquecidos.*outro dia.*#70, #74/)
+ assert.match(textos,/#84.*33 min/)
+ assert.ok(!d.some(a=>a.nivel==='alta'&&/#7[04]/.test(a.texto)))
+ const ctx=filaToContext(fila,agora)
+ assert.match(ctx,/#84 mesa 5 · em preparo · 33 min \/ 18 min · ATRASADO/)
+ assert.match(ctx,/ESQUECIDOS.*#70, #74/)
+})
+test('mesa que espera há mais tempo ignora pedidos esquecidos',()=>{
+ const t=respostaRapida('admin','Qual mesa está esperando há mais tempo?',fila,[],agora)
+ assert.match(t,/mesa 5.*#84/)
+ assert.match(t,/esquecido/)
+})
+test('pedido atrasado separa o turno dos esquecidos',()=>{
+ const t=respostaRapida('admin','Tem algum pedido atrasado?',fila,diagnosticar(fila,agora),agora)
+ assert.match(t,/#84/)
+ assert.match(t,/esquecido/)
+})
+test('faturamos e mais vendido saem do banco, com empate',()=>{
+ const ind={...salao.indicadores,mais_vendidos:[{produto__nome:'Café',quantidade:2},{produto__nome:'Guaraná',quantidade:2},{produto__nome:'Sorvete',quantidade:1}]}
+ assert.match(respostaRapida('admin','Quanto faturamos hoje?',salao,[]),/R\$\s62,70/)
+ const t=respostaRapida('admin','Qual o prato mais vendido?',{...salao,indicadores:ind},[])
+ assert.match(t,/empate.*Café.*Guaraná.*2 unidades/)
+ assert.match(t,/Sorvete \(1\)/)
+ assert.equal(respostaRapida('admin','Quanto faturamos ontem?',salao,[]),null)
+})
+test('radicais de pedido aberto casam com a palavra inteira',()=>{
+ for(const q of ['Me sugira uma promoção com o mais vendido','Analise as vendas de hoje','Reescreva a descrição do X-Burger'])
+  assert.equal(respostaRapida('admin',q,salao,[]),null,q)
+})
+const {restricaoAlimentar,semCarne}=require('../src/lib/ia/local.ts')
+test('glúten e lactose: lista pelo cadastro e nunca garante',()=>{
+ const g=restricaoAlimentar('O que não tem glúten?',alimentos.produtos)
+ assert.match(g,/não posso garantir/)
+ assert.match(g,/Batata Frita/)
+ assert.doesNotMatch(g,/Burger Vegetariano|X-Salada|Água Mineral/)
+ const l=restricaoAlimentar('Tem algo sem lactose?',alimentos.produtos)
+ assert.doesNotMatch(l,/Batata com Bacon|Burger Vegetariano/)
+ assert.equal(restricaoAlimentar('Tem pizza?',alimentos.produtos),null)
+})
+test('vegetariano sai do cadastro; vegano não aceita queijo',()=>{
+ assert.match(semCarne('Tem opção vegetariana?',alimentos.produtos),/Batata Frita[\s\S]*Burger Vegetariano/)
+ assert.doesNotMatch(semCarne('Tem opção vegetariana?',alimentos.produtos),/X-Salada|Bacon|Água/)
+ assert.match(semCarne('tem algo vegano?',alimentos.produtos),/Não encontrei/)
+ assert.equal(semCarne('sem carne até R$ 20',alimentos.produtos),null)
+})
+test('dados ao vivo vão na última pergunta, não no system (cache do Ollama)',()=>{
+ const {montarMensagens}=require('../src/lib/ia/motor.ts')
+ const m=montarMensagens('admin',fila,null,[{role:'user',content:'oi'},{role:'assistant',content:'olá'},{role:'user',content:'Como está a cozinha?'}],diagnosticar(fila))
+ assert.doesNotMatch(m[0].content,/Agora: |FILA DA COZINHA \(|HOJE \(|ESQUECIDOS DE TURNOS ANTERIORES \(/)
+ assert.equal(m[1].content,'oi')
+ assert.match(m.at(-1).content,/DADOS AO VIVO[\s\S]*FILA DA COZINHA[\s\S]*PERGUNTA DO GESTOR: Como está a cozinha\?$/)
+ const t=montarMensagens('totem',fila,null,[{role:'user',content:'Tem pizza?'}],[])
+ assert.equal(t.at(-1).content,'Tem pizza?')
+})
+test('pedido genérico no modo local recomenda pratos em vez de "não encontrei"',()=>{
+ const t=respostaLocal('totem','Me indica um prato pra dividir com um amigo',alimentos)
+ assert.match(t,/Batata Frita/)
+ assert.doesNotMatch(t,/Não encontrei|Água Mineral/)
+})

@@ -14,6 +14,8 @@ export interface ChatMsg {
 }
 
 let seq = 1
+/** Sem nenhum byte por este tempo, o cliente desiste (o servidor encerra antes). */
+const SILENCIO_CLIENTE_MS = 95_000
 const nextId = () => seq++
 
 /**
@@ -46,8 +48,11 @@ export function useIAChat(mode: IAMode, initial: ChatMsg[], contaOverride?: stri
     const aiId = nextId()
 
     // histórico enviado ao servidor (antes de adicionar a bolha vazia da IA)
-    const payload = [...messages, userMsg]
-      .filter(m => !m.error)
+    // A saudação da tela não vai para o modelo: ela é da interface e brigava com o
+    // nome que o cérebro dá à IA. O histórico começa na primeira pergunta.
+    const conversa = [...messages, userMsg].filter(m => !m.error)
+    const payload = conversa
+      .slice(Math.max(0, conversa.findIndex(m => m.role === 'user')))
       .map(m => ({ role: m.role, content: m.content }))
 
     setMessages(prev => [
@@ -59,6 +64,15 @@ export function useIAChat(mode: IAMode, initial: ChatMsg[], contaOverride?: stri
 
     const ctrl = new AbortController()
     abortRef.current = ctrl
+    // Rede de segurança do lado do cliente: o servidor já encerra em ~55 s, mas se a
+    // conexão travar sem fechar, a bolha não fica "digitando" para sempre.
+    let silencio: ReturnType<typeof setTimeout> | undefined
+    let travou = false
+    const vigiar = () => {
+      clearTimeout(silencio)
+      silencio = setTimeout(() => { travou = true; ctrl.abort() }, SILENCIO_CLIENTE_MS)
+    }
+    vigiar()
 
     try {
       const res = await fetch('/api/ia/chat', {
@@ -81,6 +95,7 @@ export function useIAChat(mode: IAMode, initial: ChatMsg[], contaOverride?: stri
       for (;;) {
         const { done, value } = await reader.read()
         if (done) break
+        vigiar()
         acc += decoder.decode(value, { stream: true })
         if (abortRef.current !== ctrl) return
         setMessages(prev =>
@@ -97,16 +112,22 @@ export function useIAChat(mode: IAMode, initial: ChatMsg[], contaOverride?: stri
       )
     } catch (err) {
       if (abortRef.current !== ctrl) return
-      const msg =
-        err instanceof DOMException && err.name === 'AbortError'
+      const abortado = err instanceof DOMException && err.name === 'AbortError'
+      const msg = travou
+        ? 'A resposta demorou demais. Tente de novo em instantes.'
+        : abortado
           ? '_(resposta cancelada)_'
-          : `⚠️ Não consegui responder agora. ${err instanceof Error ? err.message : ''}`.trim()
+          : `Não consegui responder agora. ${err instanceof Error ? err.message : ''}`.trim()
       setMessages(prev =>
         prev.map(m =>
-          m.id === aiId ? { ...m, streaming: false, content: msg, error: true } : m,
+          m.id === aiId
+            // O que já chegou fica na tela; o aviso entra embaixo.
+            ? { ...m, streaming: false, content: m.content ? `${m.content}\n\n_(${msg.replace(/^_\(|\)_$/g, '')})_` : msg, error: !m.content }
+            : m,
         ),
       )
     } finally {
+      clearTimeout(silencio)
       if (abortRef.current === ctrl) { setLoading(false); abortRef.current = null }
     }
   }, [messages, loading, mode, conta, produtoIds])

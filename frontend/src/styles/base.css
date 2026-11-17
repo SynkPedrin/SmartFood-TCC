@@ -1,0 +1,195 @@
+/* ═══════════════════════════════════════════════════════════════════
+   SmartFood · Design system "Frequência"
+   Offwhite do gradiente da marca, tinta quase preta, violeta e menta do SF.
+   Contraste tipográfico (Manrope 200 ↔ 800) e itálico serifado como acento.
+   Regra: preto e offwhite dominam; violeta/menta são luz, nunca preenchimento.
+═══════════════════════════════════════════════════════════════════ */
+
+:root {
+  /* Tipografia (variáveis vindas do next/font em app/layout.tsx) */
+  --font-sans: var(--font-manrope), ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-serif: var(--font-instrument), ui-serif, Georgia, serif;
+  --font-mono: var(--font-jetbrains), ui-monospace, 'SF Mono', monospace;
+
+  /* Superfícies */
+  --bone: #f3f1ec;          /* offwhite do vídeo: fundo de página */
+  --bone-2: #ebe8e1;
+  --paper: #ffffff;
+  --paper-2: #faf9f6;
+
+  /* Tinta */
+  --ink: #0d0d10;
+  --ink-2: #16161a;
+  --ink-3: #212126;
+  --ink-4: #2d2d33;
+
+  /* Texto */
+  --text: #0d0d10;
+  --text-2: #56565f;
+  --text-3: #8c8c95;
+  --text-inv: #ffffff;
+  --text-inv-2: rgba(255, 255, 255, .64);
+
+  /* Linhas */
+  --line: rgba(13, 13, 16, .08);
+  --line-2: rgba(13, 13, 16, .14);
+  --line-inv: rgba(255, 255, 255, .1);
+  --line-inv-2: rgba(255, 255, 255, .2);
+
+  /* Marca SF */
+  --violet: #7b2eff;
+  --violet-2: #6a1fe0;
+  --violet-soft: #f1eaff;
+  --mint: #00b896;          /* menta legível sobre claro */
+  --mint-bright: #00e0b8;   /* menta da identidade, sobre escuro */
+  --mint-soft: #dcf7f0;
+  --grad: linear-gradient(115deg, #7b2eff 0%, #5a5cff 48%, #00e0b8 100%);
+
+  /* Acento da conta (white-label sobrescreve via BrandContext) */
+  --primary: var(--violet);
+  --primary-strong: var(--violet-2);
+  --primary-soft: color-mix(in srgb, var(--primary) 10%, transparent);
+  --secondary: var(--mint);
+
+  /* Estados */
+  --ok: #0f9f6e;   --ok-soft: #e1f5ec;
+  --warn: #c27400; --warn-soft: #fcf0d9;
+  --err: #e5484d;  --err-soft: #fde8e8;
+  --info: #2f6bff; --info-soft: #e6eeff;
+
+  /* Forma */
+  --r-xs: 6px;
+  --r-sm: 9px;
+  --r: 12px;
+  --r-lg: 18px;
+  --r-xl: 28px;
+  --r-full: 999px;
+
+  /* Profundidade (discreta) */
+  --sh-1: 0 1px 2px rgba(13, 13, 16, .05);
+  --sh-2: 0 1px 2px rgba(13, 13, 16, .04), 0 10px 28px -14px rgba(13, 13, 16, .16);
+  --sh-3: 0 40px 90px -30px rgba(13, 13, 16, .35), 0 2px 6px rgba(13, 13, 16, .06);
+  --ring: 0 0 0 3px color-mix(in srgb, var(--primary) 22%, transparent);
+
+  /* Movimento */
+  --ease: cubic-bezier(.16, 1, .3, 1);
+  --ease-io: cubic-bezier(.76, 0, .24, 1);
+
+  /* ── Aliases de compatibilidade (nomes antigos usados inline nas telas) ── */
+  --bg-root: var(--bone);
+  --bg-surface: var(--paper);
+  --bg-elevated: var(--paper);
+  --superficie: var(--paper);
+  --superficie-2: var(--paper-2);
+  --tinta: var(--ink);
+  --text-primary: var(--text);
+  --text-secondary: var(--text-2);
+  --text-muted: var(--text-3);
+  --muted: var(--text-3);
+  --border: var(--line);
+  --border-subtle: var(--line);
+  --border-default: var(--line-2);
+  --border-strong: var(--line-2);
+  --linha: var(--line);
+  --linha-forte: var(--line-2);
+  --sombra: var(--sh-1);
+  --sombra-2: var(--sh-2);
+  --shadow-xs: var(--sh-1);
+  --shadow-sm: var(--sh-1);
+  --shadow-card: var(--sh-1);
+  --shadow-card-hover: var(--sh-2);
+  --shadow-pop: var(--sh-3);
+  --shadow-btn: var(--sh-1);
+  --shadow-btn-hover: var(--sh-2);
+  --shadow-btn-press: none;
+  --raio: var(--r);
+  --raio-sm: var(--r-sm);
+  --radius-sm: var(--r-xs);
+  --radius-md: var(--r-sm);
+  --radius-btn: var(--r-sm);
+  --radius-lg: var(--r);
+  --radius-xl: var(--r-lg);
+  --radius-2xl: var(--r-lg);
+  --radius-full: var(--r-full);
+  --glow-purple: var(--ring);
+
+  color-scheme: light;
+}
+
+/* ─── Base ─────────────────────────────────────────────────────── */
+html {
+  background: var(--bone);
+  -webkit-text-size-adjust: 100%;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+body {
+  background: var(--bone);
+  color: var(--text);
+  font-family: var(--font-sans);
+  font-size: 15px;
+  font-weight: 400;
+  line-height: 1.55;
+  font-feature-settings: 'ss01', 'cv11';
+  overflow-x: clip;
+}
+
+h1, h2, h3, h4 { font-family: var(--font-sans); letter-spacing: -.03em; color: inherit; }
+code, kbd, .mono { font-family: var(--font-mono); }
+
+::selection { background: color-mix(in srgb, var(--violet) 22%, transparent); color: var(--ink); }
+
+:where(a, button, [tabindex], input, select, textarea, summary):focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+img { user-select: none; -webkit-user-drag: none; }
+
+@supports (scrollbar-color: auto) {
+  html { scrollbar-color: #c9c5bc transparent; scrollbar-width: thin; }
+}
+
+/* ─── Primitivas tipográficas ──────────────────────────────────── */
+.t-serif { font-family: var(--font-serif); font-style: italic; font-weight: 400; letter-spacing: -.01em; }
+.t-mono { font-family: var(--font-mono); letter-spacing: 0; }
+.t-thin { font-weight: 200; }
+.num { font-variant-numeric: tabular-nums; }
+.t-grad { background: var(--grad); -webkit-background-clip: text; background-clip: text; color: transparent; }
+
+/* Rótulo com ponto de luz (assinatura) */
+.rotulo {
+  display: inline-flex; align-items: center; gap: .6rem;
+  font-size: 11px; font-weight: 600; letter-spacing: .16em; text-transform: uppercase;
+  color: var(--text-3);
+}
+.rotulo::before {
+  content: ''; width: 6px; height: 6px; border-radius: 99px;
+  background: var(--primary); box-shadow: 0 0 10px color-mix(in srgb, var(--primary) 60%, transparent);
+}
+.rotulo.menta::before { background: var(--mint-bright); box-shadow: 0 0 10px rgba(0, 224, 184, .6); }
+
+/* ─── Vídeo do gradiente da marca ──────────────────────────────── */
+.video-gradiente { position: absolute; inset: 0; overflow: hidden; background: var(--bone) url('/video/gradiente.jpg') center / cover no-repeat; }
+.video-gradiente video { width: 100%; height: 100%; object-fit: cover; display: block; }
+.video-gradiente.espelhado video { transform: scaleX(-1); }
+.video-gradiente.girado video { transform: rotate(180deg); }
+
+/* ─── Movimento ────────────────────────────────────────────────── */
+@keyframes sf-aparecer { from { opacity: 0; transform: translateY(8px); } }
+@keyframes sf-esmaecer { from { opacity: 0; } }
+@keyframes sf-giro { to { transform: rotate(360deg); } }
+@keyframes sf-pulso { 0%, 100% { opacity: 1; } 50% { opacity: .35; } }
+.entrada-pagina { animation: sf-aparecer .45s var(--ease) backwards; }
+.spin { animation: sf-giro .8s linear infinite; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
+}
+
+/* Monograma SF que se desenha */
+.sf-mark-desenha path { stroke-dasharray: 1; stroke-dashoffset: 1; animation: sf-desenha 1.9s var(--ease-io) .2s forwards; }
+.sf-mark-desenha path + path { animation-delay: .55s; }
+@keyframes sf-desenha { to { stroke-dashoffset: 0; } }
