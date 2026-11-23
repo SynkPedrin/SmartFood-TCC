@@ -25,6 +25,12 @@ logs=.publicar
 mkdir -p "$logs"
 
 falha() { echo "Erro: $1" >&2; exit 1; }
+# Com a API na nuvem (scripts/nuvem.sh) este script não é mais necessário, e
+# rodá-lo trocaria o endereço fixo da API por um túnel temporário.
+if curl -sf -m 10 https://smartfood-tcc-api.vercel.app/api/v1/health/ >/dev/null 2>&1; then
+  echo "A API já está na nuvem (https://smartfood-tcc-api.vercel.app): nada a publicar daqui."
+  exit 0
+fi
 [ -x backend/.venv/bin/daphne ] || falha "rode antes: sh scripts/apresentacao.sh (instala o backend)"
 command -v cloudflared >/dev/null || falha "instale o cloudflared: brew install cloudflared"
 command -v vercel >/dev/null || falha "instale a CLI da Vercel: npm i -g vercel"

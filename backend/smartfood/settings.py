@@ -4,6 +4,10 @@ import dj_database_url
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
+# Na Vercel a API roda como função serverless: disco só gravável em /tmp, sem
+# processo contínuo (sem WebSocket) e sem collectstatic no build.
+NA_VERCEL = bool(config("VERCEL", default=""))
+
 SECRET_KEY = config("SECRET_KEY")
 DEBUG = config("DEBUG", default=False, cast=bool)
 ALLOWED_HOSTS = config("ALLOWED_HOSTS", default="localhost").split(",")
@@ -77,7 +81,12 @@ _url_is_valid = _database_url and "[" not in _database_url and "SUA-SENHA" not i
 
 if _url_is_valid:
     _is_sqlite = _database_url.startswith("sqlite")
-    DATABASES = {"default": dj_database_url.parse(_database_url, conn_max_age=600, ssl_require=config("DB_SSL_REQUIRE", default=not _is_sqlite, cast=bool))}
+    DATABASES = {"default": dj_database_url.parse(
+        _database_url,
+        conn_max_age=config("DB_CONN_MAX_AGE", default=60 if NA_VERCEL else 600, cast=int),
+        conn_health_checks=True,  # função que acorda pode herdar conexão já fechada pelo banco
+        ssl_require=config("DB_SSL_REQUIRE", default=not _is_sqlite, cast=bool),
+    )}
 else:
     DATABASES = {
         "default": {
@@ -140,7 +149,7 @@ STATIC_URL = "/static/"
 STATIC_ROOT = BASE_DIR / "staticfiles"
 
 MEDIA_URL = "/media/"
-MEDIA_ROOT = BASE_DIR / "media"
+MEDIA_ROOT = Path("/tmp/media") if NA_VERCEL else BASE_DIR / "media"
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
@@ -209,6 +218,10 @@ CORS_ALLOW_PRIVATE_NETWORK = DEBUG
 CACHES = {"default": {"BACKEND": "django.core.cache.backends.redis.RedisCache", "LOCATION": _redis_url}} if _redis_url and _alcancavel(_redis_url) else {"default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"}}
 LOGGING = {"version": 1, "disable_existing_loggers": False, "handlers": {"console": {"class": "logging.StreamHandler"}}, "root": {"handlers": ["console"], "level": "INFO"}}
 
-STORAGES = {"default": {"BACKEND": "django.core.files.storage.FileSystemStorage"}, "staticfiles": {"BACKEND": "whitenoise.storage.CompressedManifestStaticFilesStorage"}}
+STORAGES = {
+    "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
+    # Sem collectstatic na Vercel não há manifesto; o armazenamento simples serve.
+    "staticfiles": {"BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage" if NA_VERCEL else "whitenoise.storage.CompressedManifestStaticFilesStorage"},
+}
 
 TOKEN_TTL_HOURS = config("TOKEN_TTL_HOURS", default=24, cast=int)
