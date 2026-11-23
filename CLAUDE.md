@@ -137,7 +137,9 @@ Trocar de conta: **Admin → Personalização → Conta ativa**. Ensinar algo à
 
 Para demonstração: `python manage.py simular_turno` cria um almoço em andamento (pedidos em todas as etapas, mesas ocupadas, faturamento do dia) pelas regras normais do sistema; `--reiniciar` refaz com tempos de espera frescos e só mexe nos pedidos que ele mesmo criou.
 
-`NEXT_PUBLIC_MESA_URL` faz o QR code gerado na gestão apontar para o site das mesas. A cozinha não tem login: `PermissaoPedido` libera sem token só `GET ?aberto=true` e avançar status (preparando/pronto/entregue); cancelar e o resto exigem a equipe. `scripts/publicar.sh` grava as variáveis e republica os dois projetos.
+**Hospedagem (nov/2026): tudo na nuvem, nada depende do Mac.** A API roda na Vercel como função Python (projeto `smartfood-api`, pasta `backend/`, entrada [backend/api/index.py](backend/api/index.py), domínio fixo https://smartfood-tcc-api.vercel.app — `smartfood-api.vercel.app` é de outra conta) com Postgres Neon (`smartfood-db`, `DATABASE_URL` injetado pela integração). `settings.NA_VERCEL` liga o modo serverless: uploads em `/tmp` (não persistem; as fotos do cardápio vêm de `frontend/public`), estáticos sem manifesto. Não há WebSocket na Vercel: os sites usam `NEXT_PUBLIC_WS_URL=off` e a consulta periódica. A IA na nuvem usa Groq e, por último, o assistente local (Ollama só no desenvolvimento). Para republicar a API ou reaplicar as variáveis: `sh scripts/nuvem.sh` (idempotente; só copia dados do SQLite se o Postgres estiver vazio). O antigo `scripts/publicar.sh` (túneis a partir do Mac) recusa rodar enquanto a API da nuvem responde.
+
+`NEXT_PUBLIC_MESA_URL` faz o QR code gerado na gestão apontar para o site das mesas. A cozinha não tem login: `PermissaoPedido` libera sem token só `GET ?aberto=true` e avançar status (preparando/pronto/entregue); cancelar e o resto exigem a equipe. 
 
 ### Environment variables
 
