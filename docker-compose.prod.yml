@@ -42,6 +42,9 @@ services:
       args:
         NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:?Defina NEXT_PUBLIC_API_URL}
         NEXT_PUBLIC_WS_URL: ${NEXT_PUBLIC_WS_URL:-}
+        NEXT_PUBLIC_SITE: ${NEXT_PUBLIC_SITE:-}
+        NEXT_PUBLIC_MESA_URL: ${NEXT_PUBLIC_MESA_URL:-}
+        NEXT_PUBLIC_EQUIPE_URL: ${NEXT_PUBLIC_EQUIPE_URL:-}
     restart: unless-stopped
     env_file: .env
     environment:

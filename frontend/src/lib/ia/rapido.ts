@@ -83,6 +83,8 @@ export function respostaRapida(
   }
 
   if (/\bmesas?\b/.test(q) && /\b(quant|livre|disponive|ocupad|situacao|status)/.test(q)) {
+    if (s.falhas.includes("mesas"))
+      return "Não consegui consultar as mesas agora. Não posso informar a ocupação do salão.";
     const por = (st: string) => s.mesas.filter((m) => m.status === st).map((m) => m.numero);
     const livres = por("disponivel"), ocupadas = por("ocupada");
     const outras = s.mesas.filter((m) => !["disponivel", "ocupada"].includes(m.status));
@@ -95,6 +97,9 @@ export function respostaRapida(
 
   // Outro período não está nos indicadores: o modelo explica que só há o dia de hoje.
   const outroPeriodo = /\b(semana|mes|ontem|ano|periodo|mensal|semanal)\b/.test(q);
+  if (!outroPeriodo && s.falhas.includes("indicadores de vendas") &&
+    /\b(mais (vendid|pedid|saiu|sai)|campe(ao|oes) de venda|que mais vende|receita|faturament\w*|fatur\w*|ticket medio|vendemos|vendeu|vendas de hoje|quant[oa]s? pedidos)\b/.test(q))
+    return "Não consegui consultar os indicadores de vendas agora. Não posso informar valores ou ranking.";
 
   if (/\bmais (vendid|pedid|saiu|sai)|\bcampe(ao|oes) de venda|\bque mais vende/.test(q) && !outroPeriodo) {
     const top = s.indicadores?.mais_vendidos;
@@ -118,6 +123,11 @@ export function respostaRapida(
     if (!ind) return null;
     return `Hoje: **receita de ${brl(ind.receita)}** em ${ind.entregues} pedido(s) entregue(s), ticket médio de **${brl(ind.ticket_medio)}**. ${ind.pedidos_hoje} pedido(s) no dia, ${ind.em_andamento} em andamento. A receita conta só pedidos entregues e não é pagamento confirmado.`;
   }
+
+  if (s.falhas.length && /\b(atrasad|parad|demorand|esperando|alerta|pontos? de atencao|problema)/.test(q))
+    return `Não consegui conferir todos os pontos de atenção: ${s.falhas.join(", ")} estão indisponíveis. Não é possível afirmar que está tudo dentro do esperado.`;
+  if (s.falhas.includes("pedidos em andamento") && /\b(mesa|pedido|esper|fila|cozinha)/.test(q))
+    return "Não consegui consultar os pedidos em andamento. Não posso informar a espera da cozinha agora.";
 
   // "Qual mesa espera há mais tempo?": o pedido mais antigo da fila do turno.
   if (/\b(mais tempo|mais antig[oa]|espera mais|esperando mais|primeir[oa] da fila)\b/.test(q) && /\b(mesa|pedido|esper|fila|cozinha)/.test(q)) {

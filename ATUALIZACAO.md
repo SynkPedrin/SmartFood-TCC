@@ -1,5 +1,7 @@
 # 🍽️ SmartFood - Apresentação de Atualização
 
+> Documento histórico. Para a versão validada em 30/11/2026, use `README.md`, `docs/06-testes.md`, `docs/07-implantacao.md` e `docs/10-roteiro-defesa.md`; os comandos e pendências antigos abaixo não orientam a apresentação atual.
+
 **Sistema de gestão para restaurantes** · TCC UniSalesiano 2026
 *O que evoluiu desde a última vez (linguagem simples).*
 

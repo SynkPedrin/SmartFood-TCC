@@ -1,19 +1,17 @@
 # Implantação do SmartFood
 
-## Publicação atual: túnel a partir do Mac
+## Publicação atual: Vercel, Neon e Groq
 
-O site público é https://smart-food-tcc-4k2l.vercel.app. O backend (Django em modo produção, SQLite) e o Ollama rodam no Mac do projeto e chegam à Vercel por túneis HTTPS gratuitos da Cloudflare. Um único comando faz tudo:
+A API pública é https://smartfood-tcc-api.vercel.app e usa Postgres Neon. O site das mesas é https://smartfood-mesas.vercel.app e o da equipe é https://smartfood-equipe.vercel.app. Nenhum deles depende do Mac ligado. A IA na nuvem usa Claude Sonnet 5.5, com Groq e o assistente local por regras como contingências; a Vercel não oferece WebSocket nesta implantação, então as telas usam consulta periódica.
 
 ```sh
-sh scripts/apresentacao.sh   # só na primeira vez, para instalar; depois pare com Ctrl+C
-sh scripts/publicar.sh       # deixe o terminal aberto durante o uso
+sh scripts/apresentacao.sh   # prepara as dependências locais
+sh scripts/nuvem.sh          # publica API e os dois frontends
 ```
 
-O `publicar.sh` aplica migrações e o cardápio, sobe o backend com `DEBUG=False`, abre os túneis, atualiza `NEXT_PUBLIC_API_URL`, `INTERNAL_API_URL`, `NEXT_PUBLIC_WS_URL`, `OLLAMA_URL`, `OLLAMA_MODEL` e `OLLAMA_API_KEY` na Vercel e republica o site. O endereço do túnel muda a cada execução, por isso o script sempre republica. O Ollama fica atrás de `scripts/ollama-proxy.mjs`, que exige a chave `OLLAMA_PROXY_KEY` (guardada em `backend/.env`), só aceita `POST /api/chat` e força o modelo configurado.
+O `nuvem.sh` aplica as migrações, só importa o SQLite quando não há produtos no banco, configura as variáveis dos três projetos, remove as variáveis antigas do Ollama e envia o código local atual para a Vercel. Antes de importar dados ou alterar uma operação real, faça backup no provedor. O script `publicar.sh`, baseado em túneis Cloudflare a partir do Mac, ficou como alternativa legada e não deve ser usado enquanto a API da nuvem responder.
 
-Enquanto roda, o script impede o repouso do Mac (`caffeinate`) e confere os túneis a cada minuto: se um cair, abre outro e republica a Vercel sozinho (cerca de 5 minutos). Limites: o sistema só funciona com o Mac ligado na tomada, o Ollama aberto e o script rodando; com a tampa fechada o macOS dorme mesmo assim. Para ficar no ar 24 h, publique o backend numa nuvem (seções abaixo) e use Ollama Cloud ou Groq na Vercel.
-
-O frontend já publicado na Vercel precisa receber uma nova versão para usar as alterações. Esta revisão não republicou a produção nem verificou sua URL. O backend deve ser atualizado antes do frontend, pois as novas interfaces dependem das rotas de indicadores, configuração, memória, acompanhamento e tickets de WebSocket.
+Em 30/11/2026, a API, os dois sites, o login administrativo, os indicadores e a IA pública foram verificados online. O teste de escrita completo foi executado somente na apresentação local para não criar pedidos na operação pública.
 
 ## Vercel
 
@@ -24,10 +22,11 @@ Root Directory: `frontend`. Build Command: `npm run build`. Use Node 22. O proje
 | NEXT_PUBLIC_API_URL | URL HTTPS da API terminando em /api/v1 |
 | INTERNAL_API_URL | A mesma API acessível ao servidor da Vercel |
 | NEXT_PUBLIC_WS_URL | Origem WSS do backend, sem /api/v1 |
-| OLLAMA_URL | Endereço do Ollama acessível ao servidor. Na Vercel, `https://ollama.com` (Ollama Cloud) ou um servidor próprio publicado; `localhost` não funciona lá |
+| ANTHROPIC_API_KEY / ANTHROPIC_MODEL | Chave privada e modelo do Claude, motor principal; padrão `claude-sonnet-5-5` |
+| OLLAMA_URL | Contingência: endereço do Ollama acessível ao servidor. Na Vercel, `https://ollama.com` (Ollama Cloud) ou um servidor próprio publicado; `localhost` não funciona lá |
 | OLLAMA_MODEL | Modelo do Ollama, por exemplo `qwen3.5:9b` (local) ou um modelo da nuvem |
 | OLLAMA_API_KEY | Somente para o Ollama Cloud, privada, no servidor |
-| GROQ_API_KEY / GROQ_MODEL | Opcionais: reserva usada se o Ollama falhar |
+| GROQ_API_KEY / GROQ_MODEL | Opcionais: contingência usada se Claude e Ollama falharem |
 | CEREBRO_CONTA_PADRAO | Slug autorizado no backend, por exemplo smartfood-demo |
 
 O cérebro Markdown viaja com a função como referência somente de leitura. Novas memórias são gravadas no banco Django, persistindo entre deploys. Sem motor de IA disponível, o assistente local se identifica e responde consultas de cardápio e indicadores. Uma falha da API deve aparecer como indisponibilidade, sem usar preços antigos para recomendar pratos.
@@ -72,7 +71,7 @@ Preencha `.env` a partir do exemplo, incluindo senhas fortes para banco e Redis,
 docker compose -f docker-compose.prod.yml up --build -d
 ```
 
-A definição foi inspecionada e sua sintaxe passou em `docker compose config --quiet`. O build e a execução dos contêineres ainda precisam de confirmação: o daemon Docker não estava em execução durante esta revisão.
+A definição passou em `docker compose config --quiet` e as imagens de backend e frontend compilaram em 30/11/2026. A subida integrada dos contêineres com PostgreSQL e Redis não faz parte dessa verificação; a operação pública usa Vercel e Neon.
 
 ## Apresentação local
 
@@ -88,4 +87,4 @@ O comando não apaga registros existentes. Instalações que usaram o seed antig
 
 Confirme primeiro o backend e suas migrações, depois o frontend. Registre data e URLs usadas. Confira login, pedidos, atualização da cozinha, entrega, liberação da mesa, receita, salvamento de marca em dois dispositivos e memória persistente após novo deploy. Teste uma pergunta real na Groq com o modelo configurado. A revisão local não comprova que a versão pública contém essas alterações.
 
-As portas locais podem ser definidas por SMARTFOOD_API_PORT e SMARTFOOD_SITE_PORT. O script injeta os endereços consistentes durante a compilação, preservando arquivos de configuração já existentes.
+As portas locais podem ser definidas por SMARTFOOD_API_PORT e SMARTFOOD_SITE_PORT, por exemplo `SMARTFOOD_SITE_PORT=3200 sh scripts/apresentacao.sh` quando 3100 estiver ocupada. O script verifica portas ocupadas, injeta endereços consistentes durante a compilação e só abre o site depois que a API responde no health.

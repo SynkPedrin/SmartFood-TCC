@@ -34,7 +34,7 @@ export default function IAPage() {
   const conta = contas.find((c) => c.slug === brand.accountId)
 
   const inicial = (): ChatMsg => ({ id: nextChatId(), role: 'assistant', content: saudacaoAdmin(conta) })
-  const { messages, loading, send, reset } = useIAChat('admin', [inicial()])
+  const { messages, loading, send, reset, dadosParciais } = useIAChat('admin', [inicial()])
   const [input, setInput] = useState('')
   const listaRef = useRef<HTMLDivElement>(null)
   const campoRef = useRef<HTMLTextAreaElement>(null)
@@ -122,7 +122,7 @@ export default function IAPage() {
                 <Brain size={13} />
                 {conta ? <>Cérebro: <strong>{conta.nome}</strong></> : <>Sem cérebro para <code>{brand.accountId}</code></>}
               </span>
-              <span className="ia-chip"><Cpu size={13} /> Dados ao vivo do banco</span>
+              <span className="ia-chip"><Cpu size={13} /> {dadosParciais ? 'Dados parciais: confira antes de agir' : 'Dados ao vivo do banco'}</span>
             </div>
           </div>
           <button type="button" onClick={() => { reset(inicial()); setInput('') }} className="btn btn-ghost btn-sm ia-nova" disabled={conversaVazia && !loading}>
@@ -233,8 +233,8 @@ export default function IAPage() {
           </div>
 
           <p className="ia-nota">
-            O modelo roda na máquina do restaurante (Ollama). Se ele não responder a tempo, entra a reserva em nuvem e,
-            por último, um assistente por regras; respostas assim vêm identificadas.
+            O Claude é o motor principal. Se ele não responder, Ollama ou Groq entram como contingência e,
+            por último, um assistente por regras, sempre identificado.
           </p>
         </aside>
       </div>

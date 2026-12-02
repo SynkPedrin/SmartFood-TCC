@@ -328,9 +328,11 @@ export function respostaLocal(
       i
         ? `- Hoje: receita de **${brl(i.receita)}** em ${i.entregues} pedido(s) entregue(s), ${i.em_andamento} em andamento.`
         : "- Indicadores de vendas indisponíveis agora.",
-      ...(alertas.length
-        ? alertas.slice(0, 4).map((a) => `- **${a.texto}.** ${a.acao}.`)
-        : ["- Nenhum ponto de atenção agora."]),
+      ...(s.falhas.length
+        ? [`- Diagnóstico incompleto: não consegui consultar ${s.falhas.join(", ")}. Não é possível afirmar que está tudo dentro do esperado.`]
+        : alertas.length
+          ? alertas.slice(0, 4).map((a) => `- **${a.texto}.** ${a.acao}.`)
+          : ["- Nenhum ponto de atenção agora."]),
     ];
     return `**Situação agora**\n\n${linhas.join("\n")}\n\nAnálises, textos e sugestões voltam assim que o motor de IA responder. Tente de novo em instantes.`;
   };
@@ -365,6 +367,8 @@ export function respostaLocal(
   )
     return aviso + panorama();
   if (/mais pedido|mais vendid|popular/.test(q)) {
+    if (mode === "admin" && !s.indicadores)
+      return aviso + "Não consegui consultar os indicadores de vendas. Não posso informar o ranking agora.";
     if (mode === "admin" && s.indicadores?.mais_vendidos?.length)
       return (
         aviso +

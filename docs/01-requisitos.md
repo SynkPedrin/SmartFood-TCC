@@ -39,7 +39,7 @@ que existe endpoint ou tela funcionando e, quando marcado, teste automatizado co
 | RNF05 | A interface deve ser usável em tablet no salão e na cozinha | Layout responsivo, alvos de toque grandes na cozinha |
 | RNF06 | O sistema deve continuar utilizável se um serviço cair | Cozinha volta para busca periódica sem WebSocket; a IA avisa quando o banco está fora em vez de inventar |
 | RNF07 | O código deve ser reproduzível em outra máquina | Docker Compose, `.env.example` e comando de seed |
-| RNF08 | Deve haver testes automatizados do núcleo | 49 testes do backend e 12 do assistente/cardápio; integração local registrada |
+| RNF08 | Deve haver testes automatizados do núcleo | 64 testes do backend e 45 do assistente/cardápio; integração local registrada |
 | RNF09 | Respeitar preferência de menos movimento | `prefers-reduced-motion` respeitado nas animações |
 
 ## Fora do escopo
@@ -59,4 +59,4 @@ Declarado para a banca não cobrar o que nunca foi prometido:
 
 ## Validação da revisão de entrega
 
-Em 09/10/2026 passaram 49 testes do backend e 12 do frontend/assistente. A integração local confirmou o fluxo de pedidos e a memória persistente. RF16 agora salva a marca pela API e RF18/RF19 persistem novas memórias no banco. Uma instalação atende um restaurante. RF20 oferece consulta local identificada e integração configurável com Groq; a chamada real ao provedor segue sem verificação nesta revisão. A inspeção visual e a confirmação pública seguem pendentes.
+Em 30/11/2026 passaram 64 testes do backend e 45 do frontend/assistente. A integração local confirmou o fluxo de pedidos, a memória persistente, o WebSocket e a IA pelo Ollama. A API, os dois sites, o login e a IA pública pelo Claude também foram verificados online, sem criar pedidos na operação. RF16 salva a marca pela API e RF18/RF19 persistem novas memórias no banco. Uma instalação atende um restaurante.

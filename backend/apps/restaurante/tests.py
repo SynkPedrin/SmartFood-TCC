@@ -291,3 +291,24 @@ class SalaoAoVivoTests(APITestCase):
         ok, primeira = async_to_sync(conectar)()
         self.assertTrue(ok)
         self.assertEqual(primeira, {'tipo': 'conectado'})
+
+
+class SimularTurnoTests(APITestCase):
+    def test_turno_novo_apaga_turnos_simulados_de_dias_anteriores(self):
+        import datetime
+        from io import StringIO
+        from unittest import mock
+        from django.core.management import call_command
+        call_command('seed_menu', stdout=StringIO())
+        for n in range(1, 9):
+            Mesa.objects.create(numero=n)
+        alvo = 'apps.pedidos.management.commands.simular_turno.timezone.localdate'
+        with mock.patch(alvo, return_value=datetime.date(2026, 11, 11)):
+            call_command('simular_turno', stdout=StringIO())
+        antigos = set(Pedido.objects.values_list('pk', flat=True))
+        self.assertEqual(Pedido.objects.filter(status__in=Pedido.ABERTOS).count(), 5)
+        saida = StringIO()
+        call_command('simular_turno', stdout=saida)
+        self.assertIn('13 pedidos de turnos simulados anteriores removidos', saida.getvalue())
+        self.assertFalse(Pedido.objects.filter(pk__in=antigos).exists())
+        self.assertEqual(Pedido.objects.filter(status__in=Pedido.ABERTOS).count(), 5)

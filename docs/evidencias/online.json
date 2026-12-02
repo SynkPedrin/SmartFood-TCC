@@ -1,0 +1,22 @@
+{
+  "data": "2026-11-30",
+  "ambiente": "nuvem",
+  "motor_ia_atual": "claude",
+  "modelo_ia_atual": "claude-sonnet-5-5",
+  "verificacoes": [
+    "API pública respondeu no health e listou 24 produtos",
+    "Sites públicos de mesas e equipe responderam com HTTP 200",
+    "Vídeo da marca e foto do cardápio responderam com HTTP 200",
+    "Login e logout administrativos funcionaram na API pública",
+    "IA administrativa consultou indicadores reais com dados online",
+    "Totem público respondeu pela Groq com cérebro carregado e dados online",
+    "API e dois frontends republicados; ambos os builds registraram Next.js 15.5.29",
+    "Aliases públicos de mesas e equipe apontados para os novos deploys",
+    "Diagnóstico administrativo respondeu com alertas calculados e dados online",
+    "Claude Sonnet 5.5 validado na integração local e na API pública do totem, com cérebro e dados online"
+  ],
+  "nao_executado": [
+    "Criação e transição de pedidos online, para não alterar os dados públicos",
+    "WebSocket na Vercel, que usa consulta periódica por decisão de arquitetura"
+  ]
+}

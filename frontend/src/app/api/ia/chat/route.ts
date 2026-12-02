@@ -89,8 +89,9 @@ export async function POST(req: NextRequest) {
     });
   const mensagens = montarMensagens(mode, snapshot, cerebro, history, alertas);
 
-  // Ollama é o motor principal; a Groq entra se o Ollama estiver frio, ocupado ou falhar.
-  const [ollama, groq] = [
+  // Claude é o motor principal; Ollama e Groq são contingências configuráveis.
+  const [claude, ollama, groq] = [
+    motores().find((m) => m.nome === "claude"),
     motores().find((m) => m.nome === "ollama"),
     motores().find((m) => m.nome === "groq"),
   ];
@@ -102,6 +103,11 @@ export async function POST(req: NextRequest) {
       headers: { ...headers, "X-Assistente": motor.nome, "X-Nivel": nivel.nivel },
     });
 
+  if (claude && restante() > 3_000) {
+    const prazo = Math.min(PRAZO_COM_RESERVA_MS, restante());
+    const r = responder(claude, await abrir(claude, mensagens, nivel.maxTokens, prazo));
+    if (r) return r;
+  }
   if (ollama) {
     const leitura = estimarLeituraOllama(mensagens);
     console.info(`[ia] leitura estimada do ollama: ${Math.round(leitura / 1000)} s${groqOk ? "" : " (groq indisponível)"}`);

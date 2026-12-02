@@ -3,6 +3,14 @@ set -eu
 cd "$(dirname "$0")/.."
 api_port="${SMARTFOOD_API_PORT:-8100}"
 site_port="${SMARTFOOD_SITE_PORT:-3100}"
+if command -v nc >/dev/null 2>&1; then
+  for porta in "$api_port" "$site_port"; do
+    if nc -z 127.0.0.1 "$porta" >/dev/null 2>&1; then
+      echo "Erro: a porta $porta já está em uso. Use SMARTFOOD_API_PORT ou SMARTFOOD_SITE_PORT para escolher outra." >&2
+      exit 1
+    fi
+  done
+fi
 export NEXT_PUBLIC_API_URL="http://127.0.0.1:$api_port/api/v1"
 export INTERNAL_API_URL="$NEXT_PUBLIC_API_URL"
 export NEXT_PUBLIC_WS_URL="ws://127.0.0.1:$api_port"
@@ -35,5 +43,18 @@ fi
 (cd backend && .venv/bin/python manage.py runserver "127.0.0.1:$api_port" --noreload) &
 api_pid=$!
 trap 'kill "$api_pid" 2>/dev/null || true' EXIT INT TERM
+api_pronta=""
+for _ in $(seq 1 30); do
+  if ! kill -0 "$api_pid" 2>/dev/null; then
+    echo "Erro: a API encerrou antes de abrir o site." >&2
+    exit 1
+  fi
+  if curl -sf "http://127.0.0.1:$api_port/api/v1/health/" >/dev/null 2>&1; then
+    api_pronta=sim
+    break
+  fi
+  sleep 1
+done
+[ "$api_pronta" = sim ] || { echo "Erro: a API não respondeu em 30 segundos." >&2; exit 1; }
 cd frontend
 npm run start -- -H 127.0.0.1 -p "$site_port"

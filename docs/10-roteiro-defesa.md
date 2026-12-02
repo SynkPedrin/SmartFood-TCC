@@ -7,7 +7,7 @@ Tempo sugerido: 10 a 12 minutos, ajustável às regras da banca. A defesa consta
 1. Problema e objetivo, 1 minuto. Explique por que uma base comum evita divergências entre pedido, cozinha e gestão. Relacione à pesquisa de campo somente as observações efetivamente realizadas pelos autores.
 2. Escopo e arquitetura, 2 minutos. Mostre cliente, cozinha e administração. Explique Next.js, API Django, banco e WebSocket. Preço histórico e transições valem no servidor.
 3. Demonstração, 4 minutos. Execute o fluxo abaixo.
-4. IA e qualidade, 2 minutos. Mostre o assistente consultando cardápio e indicadores, diferenciando serviço externo de consulta local. Apresente 49 testes do backend e 12 do assistente/cardápio.
+4. IA e qualidade, 2 minutos. Mostre o assistente consultando cardápio e indicadores, diferenciando serviço externo de consulta local. Apresente 64 testes do backend e 45 do assistente/cardápio.
 5. Resultados e limitações, 1 minuto. Declare pagamento, fiscal, estoque e múltiplas unidades como evoluções futuras. Limite os resultados ao que foi testado.
 
 ## Fluxo para demonstrar
@@ -26,7 +26,7 @@ Tempo sugerido: 10 a 12 minutos, ajustável às regras da banca. A defesa consta
 
 Use Python 3.12 ou superior e Node 22 ou superior. O comando `sh scripts/apresentacao.sh` prepara a demonstração local sem apagar registros existentes. A tela abre em http://127.0.0.1:3100 e a API em http://127.0.0.1:8100. A senha do usuário admin fica no arquivo privado `backend/.env`, campo DEMO_PASSWORD. A criação não redefine a senha de um admin já existente.
 
-O teste `node scripts/smoke.mjs` é exclusivo da demonstração local: cria e conclui um pedido real. Não aponte esse teste para produção.
+O teste `node scripts/smoke.mjs` é exclusivo da demonstração local: cria e conclui um pedido real em uma mesa sem pedido aberto e aceita Ollama, Groq ou assistente local, registrando o motor usado. Não aponte esse teste para produção.
 
 Prepare as abas antes da banca, mantenha o computador na energia e confirme que as fotos aparecem. Para uso por celular, `127.0.0.1` aponta para o próprio celular: use o domínio público ou configure um endereço acessível da rede local, com CORS correspondente.
 
@@ -44,7 +44,7 @@ Prepare as abas antes da banca, mantenha o computador na energia e confirme que 
 
 **É um sistema com várias empresas no mesmo banco?** Não. Cada instalação autoriza um restaurante. O antigo seletor de cérebro não constitui isolamento multitenant.
 
-**O que foi verificado online?** A versão publicada foi informada pelo autor. A revisão técnica executou os testes locais. A confirmação pública depende das URLs e configurações do deploy.
+**O que foi verificado online?** Em 30/11/2026, a API, os dois sites, o login administrativo e os indicadores responderam. O totem público também respondeu pelo Claude Sonnet 5.5 com o cardápio e o cérebro carregados. Nenhum pedido foi criado ou alterado online; o fluxo completo de escrita foi verificado localmente.
 
 ## Conferência acadêmica
 

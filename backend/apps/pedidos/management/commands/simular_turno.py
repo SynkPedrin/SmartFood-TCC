@@ -9,7 +9,9 @@ máquina de estados. Só o horário de criação é recuado, para a fila mostrar
 esperas de verdade (inclusive um pedido atrasado) e o dia ter faturamento.
 
 Cada pedido simulado recebe uma chave de idempotência derivada da data, então o
-comando sabe quais são seus e não mexe em pedidos reais.
+comando sabe quais são seus e não mexe em pedidos reais. Turnos simulados de dias
+anteriores são apagados antes: sem isso, a cozinha abriria com pedidos de semanas
+atrás marcados como atrasados.
 """
 
 import uuid
@@ -46,6 +48,9 @@ ABERTOS = [
     (2, 2, "recebido", [("Batata com Cheddar e Bacon", 1, ""), ("Bacon Burger", 2, ""), ("Água Mineral", 1, "Com gás")], ""),
 ]
 
+# Quantos dias para trás procurar turnos simulados esquecidos.
+DIAS_ANTERIORES = 120
+
 # Mesa que acabou de sentar e ainda está escolhendo.
 SENTADAS = [6]
 
@@ -65,7 +70,9 @@ class Command(BaseCommand):
 
     def handle(self, *args, **opts):
         hoje = timezone.localdate()
-        chaves = [uuid.uuid5(NAMESPACE, f"{hoje}:{n}") for n in range(len(ENTREGUES) + len(ABERTOS))]
+        total = len(ENTREGUES) + len(ABERTOS)
+        chaves = [uuid.uuid5(NAMESPACE, f"{hoje}:{n}") for n in range(total)]
+        self._apagar_turnos_antigos(hoje, total)
         existentes = Pedido.objects.filter(chave_idempotencia__in=chaves)
 
         if existentes.exists():
@@ -119,3 +126,23 @@ class Command(BaseCommand):
             f"Turno pronto: {len(ENTREGUES)} entregues hoje, {abertos} pedidos na cozinha, "
             f"{ocupadas} de {len(mesas)} mesas ocupadas."
         ))
+
+    def _apagar_turnos_antigos(self, hoje, total):
+        """Remove os turnos simulados de dias anteriores e libera as mesas que ficarem sem pedido."""
+        antigas = [
+            uuid.uuid5(NAMESPACE, f"{hoje - timedelta(days=d)}:{n}")
+            for d in range(1, DIAS_ANTERIORES + 1)
+            for n in range(total)
+        ]
+        velhos = Pedido.objects.filter(chave_idempotencia__in=antigas)
+        if not velhos.exists():
+            return
+        with transaction.atomic():
+            mesas = set(velhos.values_list("mesa_id", flat=True))
+            quantos = velhos.count()
+            velhos.delete()
+            for mesa in Mesa.objects.filter(pk__in=mesas, status=Mesa.Status.OCUPADA):
+                if not Pedido.objects.filter(mesa=mesa, status__in=Pedido.ABERTOS).exists():
+                    mesa.status = Mesa.Status.DISPONIVEL
+                    mesa.save(update_fields=["status", "atualizado_em"])
+        self.stdout.write(f"{quantos} pedidos de turnos simulados anteriores removidos.")

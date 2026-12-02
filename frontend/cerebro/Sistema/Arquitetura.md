@@ -1,7 +1,7 @@
 ---
 tipo: sistema
 titulo: Arquitetura
-atualizado: 2026-11-06
+atualizado: 2026-11-30
 ---
 
 # Arquitetura
@@ -19,7 +19,7 @@ ambientes de trabalho sobre a mesma base de dados: **salão/totem**, **cozinha**
 | Tempo real | Django Channels: WebSocket `/ws/cozinha/`, Redis em produção, memória no local |
 | Frontend | Next.js 15 (App Router) + TypeScript |
 | Dados no client | TanStack Query (staleTime 30s) |
-| IA | Ollama (modelo local, padrão `qwen3.5:9b`) via route handler do Next; Groq opcional como reserva |
+| IA | Claude Sonnet 5.5 via Messages API no Next; Ollama e Groq como contingências |
 | Orquestração | Docker Compose (desenvolvimento e produção) |
 
 ## Fluxo de uma requisição
@@ -31,11 +31,11 @@ Browser → Next.js (App Router)
             └── /api/ia/chat  → autoriza a conta no Django
                               → lê snapshot, indicadores e memórias do Django
                               → lê o cérebro da conta (este vault)
-                              → Ollama (stream) → texto puro de volta pro client
+                              → Claude (stream) → texto puro de volta pro client
 ```
 
-O client **nunca** fala com o motor de IA direto: só o servidor do Next chama o Ollama
-(e a Groq, se configurada como reserva). Sem motor disponível, um assistente local
+O client **nunca** fala com o motor de IA direto: só o servidor do Next chama o Claude
+(e Ollama ou Groq, se configurados como contingência). Sem motor disponível, um assistente local
 identificado responde consultas simples de cardápio e indicadores.
 
 ## Configuração

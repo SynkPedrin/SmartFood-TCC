@@ -73,6 +73,8 @@ export function origem(iso: string, agora: number) {
 }
 
 export function diagnosticar(s: RestaurantSnapshot, agora = Date.now()): Alerta[] {
+  // Lista vazia aqui significaria "tudo bem" mesmo com fontes fora do ar.
+  if (s.falhas.length) return [];
   const alertas: Alerta[] = [];
   const { vivos, esquecidos } = separarFila(s.pedidosAbertos, agora);
 
@@ -214,7 +216,9 @@ export function diagnosticar(s: RestaurantSnapshot, agora = Date.now()): Alerta[
  * só ficam de fora: a fila já traz o pedido marcado como ATRASADO ou PARADO.
  * Os de cardápio vão no bloco estável (ver alertasCardapioToContext).
  */
-export function diagnosticoToContext(alertas: Alerta[]): string {
+export function diagnosticoToContext(alertas: Alerta[], falhas: string[] = []): string {
+  if (falhas.length)
+    return `DIAGNÓSTICO INCOMPLETO: não foi possível consultar ${falhas.join(", ")}. Não afirme que está tudo dentro do esperado.`;
   const vivos = alertas.filter((a) => !a.pedido && a.area !== "cardapio");
   if (!vivos.length) return "OUTROS PONTOS DE ATENÇÃO: nenhum.";
   return [
@@ -239,6 +243,8 @@ const FILA_MAX = 6;
  * este bloco vai no fim do prompt e precisa caber na janela que o Ollama reaproveita.
  */
 export function filaToContext(s: RestaurantSnapshot, agora = Date.now()): string {
+  if (s.falhas.includes("pedidos em andamento"))
+    return "FILA DA COZINHA: indisponível no momento. Não afirme que está vazia.";
   const { vivos, esquecidos } = separarFila(s.pedidosAbertos, agora);
   const fase: Record<string, string> = { recebido: "na fila", preparando: "em preparo", pronto: "pronto" };
   const linhas = [

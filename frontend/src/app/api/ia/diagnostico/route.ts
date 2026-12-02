@@ -13,6 +13,11 @@ export async function GET(req: NextRequest) {
   const snapshot = await loadSnapshot("admin", authHeaders(req));
   if (!snapshot.online)
     return Response.json({ error: "Dados do restaurante indisponíveis." }, { status: 503 });
+  if (snapshot.falhas.length)
+    return Response.json(
+      { error: `Não foi possível conferir: ${snapshot.falhas.join(", ")}.`, falhas: snapshot.falhas },
+      { status: 503, headers: { "Cache-Control": "no-store", "X-Dados": "parcial" } },
+    );
   const alertas = diagnosticar(snapshot);
   // A tela da IA consulta isto a cada minuto: aproveita para manter o prompt de
   // gestão no cache do Ollama, e a primeira pergunta do gestor sai rápida.

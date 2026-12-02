@@ -40,7 +40,7 @@ flowchart TB
     ws --- redis
 ```
 
-Quem fala com o modelo é sempre o servidor do Next: o navegador nunca acessa o Ollama, nem a Groq opcional usada como reserva, nem as chaves desses serviços.
+Quem fala com o modelo é sempre o servidor do Next: o navegador nunca acessa o Claude, o Ollama ou a Groq, nem as chaves desses serviços. Claude é o motor principal; Ollama e Groq são contingências.
 
 ## Fluxo de um pedido
 

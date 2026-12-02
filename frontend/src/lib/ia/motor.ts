@@ -76,7 +76,7 @@ export function montarMensagens(
   );
   const mensagens: Mensagem[] = [{ role: "system", content: sistema }, ...history];
   if (mode === "admin" && history.length) {
-    const aoVivo = aoVivoToContext(snapshot, [filaToContext(snapshot), diagnosticoToContext(alertas)]);
+    const aoVivo = aoVivoToContext(snapshot, [filaToContext(snapshot), diagnosticoToContext(alertas, snapshot.falhas)]);
     mensagens[mensagens.length - 1] = {
       role: "user",
       content: `${aoVivo}\n\nPERGUNTA DO GESTOR: ${pergunta}`,
@@ -88,7 +88,7 @@ export function montarMensagens(
 /* ─────────────────────────────── motores ─────────────────────────────── */
 
 export interface Motor {
-  nome: "ollama" | "groq";
+  nome: "claude" | "ollama" | "groq";
   url: string;
   modelo: string;
   chave?: string;
@@ -96,6 +96,13 @@ export interface Motor {
 
 export function motores(): Motor[] {
   const lista: Motor[] = [];
+  if (process.env.ANTHROPIC_API_KEY)
+    lista.push({
+      nome: "claude",
+      url: "https://api.anthropic.com/v1/messages",
+      modelo: process.env.ANTHROPIC_MODEL || "claude-sonnet-5-5",
+      chave: process.env.ANTHROPIC_API_KEY,
+    });
   const ollama = process.env.OLLAMA_URL || "http://127.0.0.1:11434";
   if (process.env.OLLAMA_MODEL || process.env.OLLAMA_URL)
     lista.push({
@@ -115,7 +122,16 @@ export function motores(): Motor[] {
   return lista;
 }
 
-function corpo(motor: Motor, messages: Mensagem[], maxTokens: number) {
+export function corpo(motor: Motor, messages: Mensagem[], maxTokens: number) {
+  if (motor.nome === "claude")
+    return {
+      model: motor.modelo,
+      system: messages.find((m) => m.role === "system")?.content,
+      messages: messages.filter((m) => m.role !== "system"),
+      max_tokens: maxTokens,
+      thinking: { type: "between_tools" },
+      stream: true,
+    };
   if (motor.nome === "ollama")
     return {
       model: motor.modelo,
@@ -286,14 +302,18 @@ export async function abrir(
   if (motor.nome === "ollama") {
     ollama.ocupado++;
     ollama.ultimo = serializar(messages);
-  } else groqUso.push({ em: Date.now(), tokens: custoGroq(messages, maxTokens) });
+  } else if (motor.nome === "groq") groqUso.push({ em: Date.now(), tokens: custoGroq(messages, maxTokens) });
 
   const tentativa = (async () => {
     const res = await fetch(motor.url, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
-        ...(motor.chave ? { Authorization: `Bearer ${motor.chave}` } : {}),
+        ...(motor.nome === "claude"
+          ? { "x-api-key": motor.chave!, "anthropic-version": "2023-06-01" }
+          : motor.chave
+            ? { Authorization: `Bearer ${motor.chave}` }
+            : {}),
       },
       body: JSON.stringify(corpo(motor, messages, maxTokens)),
       signal: ctrl.signal,
@@ -326,8 +346,8 @@ export async function abrir(
   return null;
 }
 
-/** Converte o stream do motor (NDJSON no Ollama, SSE na Groq) em pedaços de texto. */
-async function* pedacos(
+/** Converte o stream do motor (NDJSON no Ollama, SSE no Claude/Groq) em pedaços de texto. */
+export async function* pedacos(
   motor: Motor,
   body: ReadableStream<Uint8Array>,
 ): AsyncGenerator<string> {
@@ -348,6 +368,10 @@ async function* pedacos(
       if (data === "[DONE]") return;
       const json = JSON.parse(data);
       if (json.error) throw new Error(String(json.error.message ?? json.error));
+      if (motor.nome === "claude")
+        return json.type === "content_block_delta" && json.delta?.type === "text_delta"
+          ? json.delta.text
+          : undefined;
       return json.choices?.[0]?.delta?.content;
     } catch (e) {
       if (e instanceof SyntaxError) return; /* keep-alive ou linha parcial */

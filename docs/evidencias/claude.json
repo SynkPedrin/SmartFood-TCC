@@ -1,0 +1,12 @@
+{
+  "data": "2026-11-30",
+  "provedor": "Anthropic",
+  "modelo": "claude-sonnet-5-5",
+  "verificacoes": [
+    "Chave validada com uma chamada mínima de 20 tokens",
+    "Integração local respondeu com X-Assistente: claude, dados online e cérebro carregado",
+    "Totem público respondeu com X-Assistente: claude, dados online e cérebro carregado",
+    "API pública e sites de mesas e equipe responderam após o deploy"
+  ],
+  "observacao": "Nenhuma cobrança ou forma de pagamento foi criada ou alterada. Nenhum segredo foi gravado neste arquivo."
+}

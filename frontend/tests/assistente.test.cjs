@@ -161,3 +161,71 @@ test('pedido genérico no modo local recomenda pratos em vez de "não encontrei"
  assert.match(t,/Batata Frita/)
  assert.doesNotMatch(t,/Não encontrei|Água Mineral/)
 })
+
+test('fila indisponível não é apresentada como vazia',()=>{
+ const s={...fila,falhas:['pedidos em andamento']}
+ const t=filaToContext(s,agora)
+ assert.match(t,/indisponível/)
+ assert.doesNotMatch(t,/nenhum pedido/)
+ assert.deepEqual(diagnosticar(s,agora),[])
+})
+test('resposta instantânea não dá tudo certo com fontes parciais',()=>{
+ const s={...salao,falhas:['pedidos em andamento']}
+ const t=respostaRapida('admin','Tem algum problema?',s,[])
+ assert.match(t,/Não consegui conferir/)
+ assert.doesNotMatch(t,/Nenhum ponto de atenção/)
+ const mesas=respostaRapida('admin','Quantas mesas estão livres?',{...salao,mesas:[],falhas:['mesas']},[])
+ assert.match(mesas,/Não consegui consultar as mesas/)
+ assert.doesNotMatch(mesas,/0 de 0/)
+})
+test('assistente local informa diagnóstico incompleto',()=>{
+ const t=respostaLocal('admin','Como está a operação?',{...salao,falhas:['pedidos em andamento']})
+ assert.match(t,/Diagnóstico incompleto/)
+ assert.doesNotMatch(t,/Nenhum ponto de atenção/)
+})
+test('dados ao vivo explicam a falha ao modelo',()=>{
+ const {montarMensagens}=require('../src/lib/ia/motor.ts')
+ const s={...fila,falhas:['pedidos em andamento']}
+ const m=montarMensagens('admin',s,null,[{role:'user',content:'Está tudo bem?'}],[])
+ assert.match(m.at(-1).content,/FONTES INDISPONÍVEIS/)
+ assert.match(m.at(-1).content,/DIAGNÓSTICO INCOMPLETO/)
+ assert.match(m.at(-1).content,/FILA DA COZINHA: indisponível/)
+})
+
+test('Claude é o motor principal e usa system separado na Messages API',()=>{
+ const anteriorKey=process.env.ANTHROPIC_API_KEY
+ const anteriorModel=process.env.ANTHROPIC_MODEL
+ process.env.ANTHROPIC_API_KEY='chave-de-teste'
+ process.env.ANTHROPIC_MODEL='claude-sonnet-5-5'
+ try{
+  const {motores,corpo}=require('../src/lib/ia/motor.ts')
+  const motor=motores()[0]
+  assert.equal(motor.nome,'claude')
+  assert.equal(motor.url,'https://api.anthropic.com/v1/messages')
+  const body=corpo(motor,[{role:'system',content:'regras'},{role:'user',content:'pergunta'},{role:'assistant',content:'resposta'}],123)
+  assert.equal(body.system,'regras')
+  assert.deepEqual(body.messages,[{role:'user',content:'pergunta'},{role:'assistant',content:'resposta'}])
+  assert.equal(body.max_tokens,123)
+  assert.equal('temperature' in body,false)
+  assert.deepEqual(body.thinking,{type:'between_tools'})
+  assert.equal(body.stream,true)
+ }finally{
+  if(anteriorKey===undefined)delete process.env.ANTHROPIC_API_KEY;else process.env.ANTHROPIC_API_KEY=anteriorKey
+  if(anteriorModel===undefined)delete process.env.ANTHROPIC_MODEL;else process.env.ANTHROPIC_MODEL=anteriorModel
+ }
+})
+test('stream do Claude extrai texto e ignora eventos de pensamento',async()=>{
+ const {pedacos}=require('../src/lib/ia/motor.ts')
+ const motor={nome:'claude',url:'https://api.anthropic.com/v1/messages',modelo:'claude-sonnet-5-5'}
+ const eventos=[
+  'event: message_start\ndata: {"type":"message_start"}\n\n',
+  'event: content_block_delta\ndata: {"type":"content_block_delta","delta":{"type":"thinking_delta","thinking":"oculto"}}\n\n',
+  'event: content_block_delta\ndata: {"type":"content_block_delta","delta":{"type":"text_delta","text":"Olá"}}\n\n',
+  'event: content_block_delta\ndata: {"type":"content_block_delta","delta":{"type":"text_delta","text":"!"}}\n\n',
+  'event: message_stop\ndata: {"type":"message_stop"}\n\n',
+ ]
+ const stream=new ReadableStream({start(c){for(const e of eventos)c.enqueue(new TextEncoder().encode(e));c.close()}})
+ const partes=[]
+ for await(const parte of pedacos(motor,stream))partes.push(parte)
+ assert.deepEqual(partes,['Olá','!'])
+})

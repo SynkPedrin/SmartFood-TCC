@@ -35,8 +35,11 @@ export default function MesasPage() {
   const [modal, setModal] = useState(false)
   const [qrMesa, setQrMesa] = useState<number | null>(null)
 
-  const { data, isLoading } = useQuery<PaginatedResponse<Mesa>>({
+  const { data, isLoading, isError, refetch } = useQuery<PaginatedResponse<Mesa>>({
     queryKey: ['mesas'], queryFn: mesasApi.listar,
+    // Na Vercel não há WebSocket: o salão também precisa atualizar sozinho.
+    refetchInterval: 10_000,
+    refetchOnWindowFocus: true,
   })
 
   const salvar = useMutation({
@@ -69,7 +72,11 @@ export default function MesasPage() {
           <span className="rotulo">Salão</span>
           <h1 className="page-title g-titulo">Salão e mesas</h1>
           <p className="page-sub">
-            {isLoading ? 'Carregando o salão…' : `${mesas.length} mesas · ${lugares} lugares. O status muda sozinho quando o cliente senta e quando a conta fecha.`}
+            {isLoading
+              ? 'Carregando o salão…'
+              : isError
+                ? 'Não foi possível atualizar agora. Os dados exibidos podem estar desatualizados.'
+                : `${mesas.length} mesas · ${lugares} lugares. O status muda sozinho quando o cliente senta e quando a conta fecha.`}
           </p>
         </div>
         <button onClick={() => open()} className="btn btn-primary"><Plus size={16} /> Nova mesa</button>
@@ -91,7 +98,16 @@ export default function MesasPage() {
         <div className="g-salao">{[1, 2, 3, 4, 5, 6, 7, 8].map((i) => <div key={i} className="skeleton g-mesa-esq" />)}</div>
       )}
 
-      {!isLoading && mesas.length === 0 && (
+      {!isLoading && isError && mesas.length === 0 && (
+        <div className="cartao empty">
+          <div className="empty-icon"><UtensilsCrossed size={22} strokeWidth={1.7} /></div>
+          <p className="empty-title">Não foi possível carregar o salão</p>
+          <p className="empty-desc">Confira a conexão com a API e tente novamente.</p>
+          <button onClick={() => refetch()} className="btn btn-primary g-mt">Tentar novamente</button>
+        </div>
+      )}
+
+      {!isLoading && !isError && mesas.length === 0 && (
         <div className="cartao empty">
           <div className="empty-icon"><UtensilsCrossed size={22} strokeWidth={1.7} /></div>
           <p className="empty-title">Nenhuma mesa cadastrada</p>

@@ -28,7 +28,7 @@ export default function ChefIA({
 }) {
   const [open, setOpen] = useState(false);
   const [initial] = useState(() => [greeting()]);
-  const { messages, loading, send, fonte } = useIAChat(
+  const { messages, loading, send, fonte, dadosParciais } = useIAChat(
     "totem",
     initial,
     undefined,
@@ -115,11 +115,13 @@ export default function ChefIA({
               <div>
                 <strong id="chef-titulo">Chef IA</strong>
                 <small>
-                  {fonte === "local"
-                    ? "Consulta local ao cardápio"
-                    : fonte === "ollama" || fonte === "groq" || fonte === "dados"
-                      ? "IA conectada ao cardápio"
-                      : "Ajuda para escolher seu pedido"}
+                  {dadosParciais
+                    ? "Alguns dados estão indisponíveis"
+                    : fonte === "local"
+                      ? "Consulta local ao cardápio"
+                      : fonte === "claude" || fonte === "ollama" || fonte === "groq" || fonte === "dados"
+                        ? "IA conectada ao cardápio"
+                        : "Ajuda para escolher seu pedido"}
                 </small>
               </div>
               <button

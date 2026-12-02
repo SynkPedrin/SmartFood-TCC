@@ -1,7 +1,7 @@
 {
-  "data": "2026-10-09T14:56:05.340Z",
+  "data": "2026-11-30T10:41:54.545Z",
   "ambiente": "local",
-  "pedido_verificado": 2,
+  "pedido_verificado": 78,
   "verificacoes": [
     "IA administrativa bloqueia usuário sem sessão",
     "Lista de contas restrita à instalação autenticada",
@@ -9,10 +9,10 @@
     "Pedido avança por todas as etapas e libera a mesa",
     "Receita e ticket são confirmados após a entrega",
     "Memória gravada pela rota Next e relida no banco",
-    "Assistente local recomenda itens visíveis dentro do orçamento",
+    "Assistente (groq) recomenda itens visíveis dentro do orçamento",
     "Assistente administrativo consulta os indicadores autenticados",
     "Payload inválido é recusado sem erro de servidor",
     "WebSocket autenticado por ticket conectado"
   ],
-  "provedor_externo": "não verificado: GROQ_API_KEY ausente no ambiente de teste"
+  "motor_ia_verificado": "groq"
 }

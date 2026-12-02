@@ -110,6 +110,8 @@ export async function loadSnapshot(
   if (!categorias) falhas.push("categorias");
   if (mode === "admin" && !mesas) falhas.push("mesas");
   if (mode === "admin" && !indicadores) falhas.push("indicadores de vendas");
+  if (mode === "admin" && !notas) falhas.push("memórias da equipe");
+  if (mode === "admin" && !abertos) falhas.push("pedidos em andamento");
   return {
     online: produtos !== null,
     categorias: categorias ?? [],

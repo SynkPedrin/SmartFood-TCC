@@ -74,22 +74,37 @@ echo "   API no ar: $api_url"
 echo "5/5 Apontando os sites para a API e republicando"
 groq="$(sed -n 's/^GROQ_API_KEY=//p' frontend/.env.local | tail -1)"
 groq_modelo="$(sed -n 's/^GROQ_MODEL=//p' frontend/.env.local | tail -1)"
+anthropic="${ANTHROPIC_API_KEY:-$(sed -n 's/^ANTHROPIC_API_KEY=//p' frontend/.env.local | tail -1)}"
+anthropic_modelo="${ANTHROPIC_MODEL:-claude-sonnet-5-5}"
+[ -n "$anthropic" ] || falha "defina ANTHROPIC_API_KEY para publicar a IA com Claude"
 for p in $projetos_front; do
+  modo=equipe
+  [ "$p" = smart-food-tcc-4k2l ] && modo=mesa
   definir "$p" NEXT_PUBLIC_API_URL "$api_url/api/v1"
   definir "$p" INTERNAL_API_URL "$api_url/api/v1"
   definir "$p" NEXT_PUBLIC_WS_URL off
+  definir "$p" NEXT_PUBLIC_SITE "$modo"
+  definir "$p" NEXT_PUBLIC_MESA_URL "$site_mesas"
+  definir "$p" NEXT_PUBLIC_EQUIPE_URL "$site_equipe"
+  definir "$p" ANTHROPIC_API_KEY "$anthropic"
+  definir "$p" ANTHROPIC_MODEL "$anthropic_modelo"
   [ -n "$groq" ] && definir "$p" GROQ_API_KEY "$groq"
   [ -n "$groq_modelo" ] && definir "$p" GROQ_MODEL "$groq_modelo"
-  # O Ollama do Mac deixa de ser obrigatório: sem ele a IA usa a Groq e, por
-  # último, o assistente local. O publicar.sh volta a ligá-lo quando quiser.
-  vercel env rm OLLAMA_URL production --yes --project "$p" >/dev/null 2>&1 || true
+  # Nenhuma variável antiga pode reativar o Ollama local na função serverless.
+  for variavel in OLLAMA_URL OLLAMA_MODEL OLLAMA_API_KEY; do
+    vercel env rm "$variavel" production --yes --project "$p" >/dev/null 2>&1 || true
+  done
 done
-vercel redeploy "$site_mesas" --target production >/dev/null 2>&1 &
+# Envia o código local atual; redeploy de uma URL antiga não incluiria as
+# correções que ainda não passaram por um commit/push.
+(vercel deploy --prod --yes --project smart-food-tcc-4k2l > "$tmp/front-mesas.log" 2>&1) &
 r1=$!
-vercel redeploy "$site_equipe" --target production >/dev/null 2>&1 &
+(vercel deploy --prod --yes --project smartfood-equipe > "$tmp/front-equipe.log" 2>&1) &
 r2=$!
-wait $r1 || falha "republicação das mesas"
-wait $r2 || falha "republicação da equipe"
+wait $r1 || { cat "$tmp/front-mesas.log"; falha "republicação das mesas"; }
+wait $r2 || { cat "$tmp/front-equipe.log"; falha "republicação da equipe"; }
+curl -sf -m 30 "$site_mesas" >/dev/null || falha "o site das mesas não respondeu após o deploy"
+curl -sf -m 30 "$site_equipe" >/dev/null || falha "o site da equipe não respondeu após o deploy"
 
 echo
 echo "SmartFood na nuvem, sem depender deste Mac:"

@@ -27,6 +27,7 @@ export function useIAChat(mode: IAMode, initial: ChatMsg[], contaOverride?: stri
   const [messages, setMessages] = useState<ChatMsg[]>(initial)
   const [loading, setLoading] = useState(false)
   const [fonte, setFonte] = useState<string | null>(null)
+  const [dadosParciais, setDadosParciais] = useState(false)
   const abortRef = useRef<AbortController | null>(null)
   // A conta decide qual cérebro do vault responde. O inbox passa a conversa
   // selecionada; sem override, vale a conta ativa da marca.
@@ -34,7 +35,7 @@ export function useIAChat(mode: IAMode, initial: ChatMsg[], contaOverride?: stri
   const conta = contaOverride ?? brand.accountId
   const anterior = useRef(conta)
   useEffect(() => {
-    if (anterior.current !== conta) { abortRef.current?.abort(); abortRef.current=null; Promise.resolve().then(() => { setMessages(initial); setLoading(false); setFonte(null) }); anterior.current = conta }
+    if (anterior.current !== conta) { abortRef.current?.abort(); abortRef.current=null; Promise.resolve().then(() => { setMessages(initial); setLoading(false); setFonte(null); setDadosParciais(false) }); anterior.current = conta }
     return () => { abortRef.current?.abort() }
     // Apenas a conta deve reiniciar a conversa.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -61,6 +62,7 @@ export function useIAChat(mode: IAMode, initial: ChatMsg[], contaOverride?: stri
       { id: aiId, role: 'assistant', content: '', streaming: true },
     ])
     setLoading(true)
+    setDadosParciais(false)
 
     const ctrl = new AbortController()
     abortRef.current = ctrl
@@ -89,6 +91,7 @@ export function useIAChat(mode: IAMode, initial: ChatMsg[], contaOverride?: stri
       }
 
       setFonte(res.headers.get('X-Assistente'))
+      setDadosParciais(res.headers.get('X-Dados') === 'parcial')
       const reader = res.body.getReader()
       const decoder = new TextDecoder()
       let acc = ''
@@ -138,9 +141,10 @@ export function useIAChat(mode: IAMode, initial: ChatMsg[], contaOverride?: stri
     abortRef.current = null
     setMessages(Array.isArray(inicial) ? inicial : [inicial])
     setLoading(false)
+    setDadosParciais(false)
   }, [])
 
-  return { messages, loading, send, reset, fonte }
+  return { messages, loading, send, reset, fonte, dadosParciais }
 }
 
 export { nextId as nextChatId }

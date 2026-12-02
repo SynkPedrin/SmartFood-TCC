@@ -1,6 +1,6 @@
 # Testes e evidências
 
-Revisão de 09/10/2026. O backend mantém os 22 testes originais de pedidos e autenticação e acrescenta 27 testes de entrega e segurança, totalizando 49. O frontend tem 12 testes de foto e assistente local.
+Revisão de 30/11/2026. O backend tem 64 testes de pedidos, autenticação, entrega e segurança. O frontend tem 45 testes de foto, assistente local, respostas instantâneas, diagnóstico e tratamento de dados parciais.
 
 ## Backend
 
@@ -23,9 +23,9 @@ npm run typecheck
 npm run build
 ```
 
-Os 12 testes confirmam resolução de fotos locais, exclusão de placeholders, preferência pela foto enviada pelo administrador, existência dos 24 arquivos do manifesto, recomendação por orçamento, exclusão de item indisponível, indicação de fonte local, ausência de garantias de alergênicos e de ranking/receita não consultados, fallback do backend indisponível e regras do prompt.
+Os 45 testes confirmam resolução das 24 fotos, recomendações por orçamento e restrições, regras do prompt, consultas instantâneas, diagnóstico da operação, separação de pedidos esquecidos e recusa de falso "tudo dentro do esperado" quando uma fonte falha.
 
-As respostas livres do provedor externo não são avaliadas por esses testes. A chamada real à Groq não foi verificada sem chave no ambiente isolado. Não há teste automatizado da interface no navegador.
+As respostas livres do provedor externo não são avaliadas por esses testes. Em 30/11/2026, uma pergunta real no totem público foi respondida pelo Claude Sonnet 5.5 com dados e cérebro carregados. A integração local com Claude também foi validada; Ollama e Groq foram verificados como contingências. A interface foi inspecionada no navegador, sem suíte automatizada de navegador.
 
 ## Integração executada
 
@@ -33,4 +33,4 @@ As respostas livres do provedor externo não são avaliadas por esses testes. A 
 
 ## Limitações
 
-A inspeção visual da interface foi impedida pela política da ferramenta de navegador. A integração pública não foi verificada sem as URLs. A stack PostgreSQL/Redis em Docker não foi executada porque o daemon estava desligado. Não houve teste de carga nem teste de penetração.
+A API, os dois sites e o login administrativo foram verificados online sem escrita de pedidos. As imagens Docker de produção compilaram; a subida integrada PostgreSQL/Redis não foi executada. Não houve teste de carga nem teste de penetração.

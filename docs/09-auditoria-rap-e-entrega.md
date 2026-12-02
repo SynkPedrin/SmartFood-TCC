@@ -52,3 +52,13 @@ Não houve teste de carga nem auditoria de penetração. A implantação de prod
 O roteiro de defesa e os slides acompanham a revisão. Os textos técnicos devem apresentar somente o escopo entregue. Pagamento, divisão de conta, gorjetas, emissão fiscal, estoque e IA preventiva não foram implementados e não devem aparecer como resultados.
 
 Gravação e entrega dos vídeos, ensaio, dados oficiais da banca, conferência institucional da normalização e a defesa prevista para 10/10/2026 dependem dos autores. O RAP não prova que essas etapas ocorreram. A documentação técnica revisada oferece material para concluir essas atividades sem inventar experiências pessoais ou resultados de campo.
+
+## Revisão final de 30/11/2026
+
+- 64 testes do backend e 45 do frontend/assistente aprovados; lint, TypeScript, build e auditoria npm sem vulnerabilidades.
+- Fluxo local completo aprovado: pedido sem duplicação, etapas, mesa liberada, indicadores, memória, WebSocket e recomendação dentro do orçamento. O Claude foi validado na integração local e na nuvem; Ollama e Groq também foram verificados como contingências.
+- API, sites, login e indicadores públicos verificados online sem criar pedidos. O totem público respondeu pelo Claude Sonnet 5.5 com dados e cérebro carregados.
+- Imagens Docker de backend e frontend compiladas; a execução integrada com PostgreSQL/Redis em contêineres não foi testada.
+- Corrigidos o falso diagnóstico de "tudo dentro do esperado" com fontes parciais, a atualização do salão sem WebSocket, a espera pelo health da API e a configuração reproduzível da nuvem.
+
+As correções desta revisão foram publicadas na API e nos dois frontends em 30/11/2026; os builds de produção registraram Next.js 15.5.29 e os aliases públicos foram confirmados. A chave da Groq ainda está marcada no ambiente como exposta e precisa ser rotacionada antes de uma operação pública real. A cozinha e ações de mesa sem login continuam adequadas somente à demonstração com dados descartáveis; uploads personalizados na Vercel não são duráveis. Não houve teste de carga ou penetração.
