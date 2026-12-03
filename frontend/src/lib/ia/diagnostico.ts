@@ -1,5 +1,8 @@
 import type { PedidoAberto, RestaurantSnapshot } from "./context";
 
+const brl = (v: string | number) =>
+  Number(v).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+
 /**
  * Diagnóstico do restaurante, calculado por regras a partir do snapshot.
  *
@@ -74,7 +77,8 @@ export function origem(iso: string, agora: number) {
 
 export function diagnosticar(s: RestaurantSnapshot, agora = Date.now()): Alerta[] {
   // Lista vazia aqui significaria "tudo bem" mesmo com fontes fora do ar.
-  if (s.falhas.length) return [];
+  // O histórico não entra nessa conta: sem ele a operação de agora continua conferida.
+  if (s.falhas.some((f) => f !== "histórico de vendas")) return [];
   const alertas: Alerta[] = [];
   const { vivos, esquecidos } = separarFila(s.pedidosAbertos, agora);
 
@@ -204,6 +208,48 @@ export function diagnosticar(s: RestaurantSnapshot, agora = Date.now()): Alerta[
         area: "vendas",
         texto: "Nenhum pedido hoje ainda",
         acao: "Conferir se o totem e os QR codes das mesas estão acessíveis",
+      });
+  }
+
+  // Tendência (histórico de dias fechados): o que um gestor só veria abrindo relatório.
+  const h = s.historico;
+  if (h && h.dias_com_venda >= 14) {
+    const semana = h.periodos.find((p) => p.nome === "ultimos_7_dias_fechados");
+    const v = semana?.variacao_receita_pct;
+    if (semana?.anterior && v !== null && v !== undefined && Math.abs(v) >= 15)
+      alertas.push(
+        v < 0
+          ? {
+              nivel: "media",
+              area: "vendas",
+              texto: `Receita dos últimos 7 dias caiu ${String(-v).replace(".", ",")}% (${brl(semana.anterior.receita)} → ${brl(semana.receita)})`,
+              acao: "Perguntar ao assistente quais pratos e dias puxaram a queda",
+            }
+          : {
+              nivel: "info",
+              area: "vendas",
+              texto: `Receita dos últimos 7 dias subiu ${String(v).replace(".", ",")}% (${brl(semana.anterior.receita)} → ${brl(semana.receita)})`,
+              acao: "Garantir estoque e equipe para os dias mais fortes",
+            },
+      );
+    const queda = h.produtos
+      .filter((p) => p.disponivel && p.qtd_30_dias_anteriores >= 10 && (p.variacao_qtd_pct ?? 0) <= -30)
+      .sort((a, b) => (a.variacao_qtd_pct ?? 0) - (b.variacao_qtd_pct ?? 0))
+      .slice(0, 2);
+    for (const p of queda)
+      alertas.push({
+        nivel: "info",
+        area: "vendas",
+        texto: `${p.nome} vendeu ${String(-(p.variacao_qtd_pct ?? 0)).replace(".", ",")}% menos nos últimos 30 dias (${p.qtd_30_dias_anteriores} → ${p.qtd_30_dias} un.)`,
+        acao: "Rever preço, foto e destaque, ou colocar em combo",
+      });
+    const parados = h.produtos.filter((p) => p.disponivel && p.qtd_30_dias === 0);
+    if (parados.length)
+      alertas.push({
+        nivel: "info",
+        area: "vendas",
+        texto: `${parados.length} item(ns) sem venda nos últimos 30 dias: ${parados.map((p) => p.nome).join(", ")}`,
+        acao: "Avaliar tirar do cardápio ou fazer uma ação de degustação",
       });
   }
 

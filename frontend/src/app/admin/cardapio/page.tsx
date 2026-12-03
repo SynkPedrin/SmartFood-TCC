@@ -6,7 +6,7 @@ import { motion, AnimatePresence } from 'framer-motion'
 import toast from 'react-hot-toast'
 import { categoriasApi, produtosApi } from '@/lib/api'
 import { fotoCardapio } from '@/lib/cardapio'
-import { imagemUrl, onImagemErro } from '@/lib/imagem'
+import { imagemUrl, onImagemErro, miniaturaUrl } from '@/lib/imagem'
 import type { Categoria, Produto, PaginatedResponse } from '@/types'
 import { Modal } from '@/components/Modal'
 import { Switch } from '@/components/catalogo/Switch'
@@ -111,7 +111,7 @@ function CategoriasTab() {
                 <motion.article key={cat.id} variants={cardAnim} exit="exit" layout className="cartao cat-card">
                   <div className="cat-card-fotos" aria-hidden>
                     {fotos.length > 0 ? (
-                      fotos.map((f, i) => <img key={i} src={imagemUrl(f)} onError={onImagemErro} alt="" loading="lazy" />)
+                      fotos.map((f, i) => <img key={i} src={miniaturaUrl(f)} onError={onImagemErro} alt="" loading="lazy" />)
                     ) : (
                       <span className="cat-card-sem"><ImageOff size={18} /></span>
                     )}
@@ -283,7 +283,7 @@ function ProdutosTab() {
                 <motion.article key={prod.id} variants={cardAnim} exit="exit" layout className={`cartao prod-card ${prod.disponivel ? '' : 'pausado'}`}>
                   <div className="prod-foto">
                     {f ? (
-                      <img src={imagemUrl(f)} onError={onImagemErro} alt={prod.nome} loading="lazy" />
+                      <img src={miniaturaUrl(f)} onError={onImagemErro} alt={prod.nome} loading="lazy" />
                     ) : (
                       <span className="prod-semfoto"><ImageOff size={20} /> Sem foto</span>
                     )}

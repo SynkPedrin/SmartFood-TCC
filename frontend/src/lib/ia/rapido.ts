@@ -1,4 +1,4 @@
-import type { ProdutoSnapshot, RestaurantSnapshot } from "./context";
+import type { PeriodoVendas, ProdutoSnapshot, RestaurantSnapshot } from "./context";
 import { formatarDuracao, separarFila, type Alerta } from "./diagnostico";
 import { normalizar, restricaoAlimentar, semCarne } from "./local";
 
@@ -26,6 +26,77 @@ const CATEGORIAS: [RegExp, string][] = [
   [/\b(sobremesa|doce)/, "Sobremesas"],
   [/\b(infantil|crianca|kids)/, "Infantil"],
 ];
+
+/** Pergunta de tendência ou causa: interpretação é trabalho do modelo. */
+const TENDENCIA = /\b(cai\w*|subi\w*|cresc\w*|queda|aument\w*|diminu\w*|tendenc\w*|pior\w*|evolu\w*|varia\w*|ruim|bom|boa)\b/;
+
+const dm = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
+const pct = (v: number | null | undefined) =>
+  v === null || v === undefined ? null : `${v > 0 ? "+" : ""}${String(v).replace(".", ",")}%`;
+
+/** Qual período do histórico a pergunta pede; null se não der para saber. */
+function periodoDaPergunta(q: string): string | null {
+  if (/\bontem\b/.test(q)) return "ontem";
+  if (/\b(mes (passado|anterior)|ultimo mes)\b/.test(q)) return "mes_anterior_completo";
+  if (/\b30 dias\b/.test(q)) return "ultimos_30_dias_fechados";
+  if (/\b(semana|7 dias|semanal)\b/.test(q)) return "ultimos_7_dias_fechados";
+  if (/\b(mes|mensal)\b/.test(q)) return "mes_atual_ate_ontem";
+  return null;
+}
+
+const ROTULO: Record<string, string> = {
+  ontem: "Ontem",
+  mes_anterior_completo: "Mês anterior",
+  ultimos_30_dias_fechados: "Últimos 30 dias fechados",
+  ultimos_7_dias_fechados: "Últimos 7 dias fechados",
+  mes_atual_ate_ontem: "Mês atual até ontem",
+};
+const ANTES: Record<string, string> = {
+  ontem: "o mesmo dia da semana passada",
+  ultimos_30_dias_fechados: "os 30 dias anteriores",
+  ultimos_7_dias_fechados: "os 7 dias anteriores",
+  mes_atual_ate_ontem: "o mesmo trecho do mês anterior",
+};
+
+function respostaDoHistorico(q: string, s: RestaurantSnapshot): string | null {
+  const h = s.historico;
+  const sobreVendas = /\b(receita|faturament\w*|fatur\w*|ticket medio|vendemos|vendeu|vendas|quant[oa]s? pedidos|mais (vendid|pedid|saiu|sai)|campe(ao|oes)|que mais vende)/.test(q);
+  if (!sobreVendas) return null;
+  if (!h) return s.falhas.includes("histórico de vendas")
+    ? "Não consegui consultar o histórico de vendas agora. Não posso informar valores de outros períodos."
+    : null;
+  const nome = periodoDaPergunta(q);
+  if (!nome) return null;
+  if (!h.dias_com_venda) return "Não há pedido entregue registrado no último ano, então não existe histórico de vendas para esse período.";
+
+  if (/\bmais (vendid|pedid|saiu|sai)|\bcampe(ao|oes)|\bque mais vende/.test(q)) {
+    const janela = nome === "ontem" ? null : nome === "ultimos_7_dias_fechados" ? "qtd_7_dias" : "qtd_30_dias";
+    if (!janela) return null;
+    const semBebida = /\b(prato|comida|lanche|burger)/.test(q);
+    const lista = h.produtos
+      .filter((p) => p[janela] > 0 && (!semBebida || (p.categoria !== "Bebidas" && p.categoria !== "Sobremesas")))
+      .sort((a, b) => b[janela] - a[janela])
+      .slice(0, 5);
+    if (!lista.length) return "Nenhum item entregue nesse período.";
+    const onde = janela === "qtd_7_dias" ? "nos últimos 7 dias fechados" : "nos últimos 30 dias fechados";
+    return `Mais vendidos ${onde}${semBebida ? " (sem bebidas e sobremesas)" : ""}: ` +
+      lista.map((p, i) => `${i + 1}. **${p.nome}** (${p[janela]} un.)`).join(", ") +
+      ". Conta só pedidos entregues.";
+  }
+
+  const p: PeriodoVendas | undefined = h.periodos.find((x) => x.nome === nome);
+  if (!p) return null;
+  const faixa = p.de === p.ate ? dm(p.de) : `${dm(p.de)} a ${dm(p.ate)}`;
+  const partes = [
+    `${ROTULO[nome]} (${faixa}): **receita de ${brl(p.receita)}** em ${p.pedidos} pedido(s) entregue(s), ticket médio de **${brl(p.ticket_medio)}**${p.cancelados ? `, ${p.cancelados} cancelado(s)` : ""}.`,
+  ];
+  const v = pct(p.variacao_receita_pct);
+  if (p.anterior && v) partes.push(`Comparado com ${ANTES[nome]} (${brl(p.anterior.receita)}): **${v}** na receita.`);
+  const hoje = h.periodos.find((x) => x.nome === "hoje_parcial");
+  if (hoje && nome === "mes_atual_ate_ontem") partes.push(`Hoje, ainda em andamento: ${brl(hoje.receita)} em ${hoje.pedidos} pedido(s).`);
+  partes.push("A receita conta só pedidos entregues.");
+  return partes.join(" ");
+}
 
 function produtoCitado(q: string, produtos: ProdutoSnapshot[]) {
   // O nome mais longo ganha: "Batata com Cheddar e Bacon" antes de "Batata Frita".
@@ -95,8 +166,13 @@ export function respostaRapida(
     ].filter(Boolean).join(" ");
   }
 
-  // Outro período não está nos indicadores: o modelo explica que só há o dia de hoje.
-  const outroPeriodo = /\b(semana|mes|ontem|ano|periodo|mensal|semanal)\b/.test(q);
+  // Outro período: sai do histórico já somado no servidor. Pergunta de tendência
+  // ("caiu?", "por que subiu?") vai para o modelo, que cruza as fontes.
+  const outroPeriodo = /\b(semana|mes|ontem|ano|periodo|mensal|semanal|30 dias|7 dias)\b/.test(q);
+  if (outroPeriodo && !TENDENCIA.test(q)) {
+    const r = respostaDoHistorico(q, s);
+    if (r) return r;
+  }
   if (!outroPeriodo && s.falhas.includes("indicadores de vendas") &&
     /\b(mais (vendid|pedid|saiu|sai)|campe(ao|oes) de venda|que mais vende|receita|faturament\w*|fatur\w*|ticket medio|vendemos|vendeu|vendas de hoje|quant[oa]s? pedidos)\b/.test(q))
     return "Não consegui consultar os indicadores de vendas agora. Não posso informar valores ou ranking.";

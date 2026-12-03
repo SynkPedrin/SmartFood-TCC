@@ -18,6 +18,62 @@ const AFETADAS: Record<string, string[][]> = {
  * busca de novo só o que está na tela. O socket só avisa, a API continua sendo
  * a fonte dos dados. Sem conexão, as telas seguem com a busca periódica.
  */
+/** De quanto em quanto tempo as telas perguntam se algo mudou (sem WebSocket). */
+const PULSO_MS = 2_500
+
+/**
+ * Sem WebSocket: pergunta à API a "versão" de mesas, pedidos e cardápio e
+ * invalida só o que mudou. Cada consulta custa uma resposta de ~100 bytes; os
+ * dados de verdade só são buscados quando há mudança. Para com a aba oculta.
+ */
+function acompanharPulso(qc: ReturnType<typeof useQueryClient>) {
+  const url = `${(process.env.NEXT_PUBLIC_API_URL || 'http://127.0.0.1:8000/api/v1').replace(/\/$/, '')}/salao/pulso/`
+  let anterior: Record<string, string> | null = null
+  let timer: ReturnType<typeof setTimeout> | undefined
+  let encerrado = false
+  let emCurso: AbortController | null = null
+
+  async function checar() {
+    if (encerrado) return
+    if (document.visibilityState === 'visible') {
+      const ctrl = new AbortController()
+      emCurso = ctrl
+      try {
+        const res = await fetch(url, { cache: 'no-store', signal: ctrl.signal })
+        if (res.ok) {
+          const atual = (await res.json()) as Record<string, string>
+          if (anterior)
+            for (const tipo of Object.keys(AFETADAS))
+              if (atual[tipo] !== anterior[tipo])
+                for (const queryKey of AFETADAS[tipo]) qc.invalidateQueries({ queryKey })
+          anterior = atual
+        }
+      } catch {
+        /* rede oscilou: a próxima volta tenta de novo, e a consulta periódica segue valendo */
+      }
+      // Abortada por uma conferência mais nova (aba voltou): ela agenda a próxima volta.
+      if (ctrl.signal.aborted) return
+    }
+    if (!encerrado) timer = setTimeout(checar, PULSO_MS)
+  }
+
+  // Aba que volta a ficar visível pode ter perdido mudanças: confere na hora.
+  const aoVoltar = () => {
+    if (document.visibilityState !== 'visible') return
+    clearTimeout(timer)
+    emCurso?.abort()
+    checar()
+  }
+  document.addEventListener('visibilitychange', aoVoltar)
+  checar()
+  return () => {
+    encerrado = true
+    clearTimeout(timer)
+    emCurso?.abort()
+    document.removeEventListener('visibilitychange', aoVoltar)
+  }
+}
+
 export function SalaoAoVivo() {
   const qc = useQueryClient()
 
@@ -27,9 +83,9 @@ export function SalaoAoVivo() {
     let reconectar: ReturnType<typeof setTimeout> | undefined
     let encerrado = false
 
-    // API serverless (Vercel) não tem WebSocket: NEXT_PUBLIC_WS_URL=off desliga o
-    // canal e as telas seguem pela consulta periódica, sem reconexões inúteis.
-    if (process.env.NEXT_PUBLIC_WS_URL === 'off') return
+    // API serverless (Vercel) não tem WebSocket: NEXT_PUBLIC_WS_URL=off troca o
+    // canal pelo pulso, uma consulta mínima que diz o que mudou desde a última vez.
+    if (process.env.NEXT_PUBLIC_WS_URL === 'off') return acompanharPulso(qc)
     const base = process.env.NEXT_PUBLIC_WS_URL
       || (process.env.NEXT_PUBLIC_API_URL || 'http://127.0.0.1:8000/api/v1')
         .replace(/^http/, 'ws')

@@ -3,6 +3,7 @@
 import { useRef, useState } from 'react'
 import Link from 'next/link'
 import { daEquipe } from '@/lib/site'
+import { miniaturaUrl } from '@/lib/imagem'
 import {
   ArrowUpRight, BellRing, Boxes, BrainCircuit, ChefHat, Database, LayoutDashboard, QrCode, Radio, ServerCog,
   ShieldCheck, Smartphone, Sparkles, Workflow,
@@ -120,7 +121,7 @@ export function Vitrine() {
       <div className="lp-vitrine-trilho">
         {fila.map((p, i) => (
           <figure key={i} className="lp-prato" aria-hidden={i >= pratos.length}>
-            <img src={p.foto} alt={i < pratos.length ? p.nome : ''} loading="lazy" />
+            <img src={miniaturaUrl(p.foto)} alt={i < pratos.length ? p.nome : ''} loading="lazy" />
             <figcaption>
               <span>{p.nome}</span>
               {p.preco ? <span className="num">{brl(p.preco)}</span> : null}

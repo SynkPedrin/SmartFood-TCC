@@ -53,10 +53,12 @@ export function montarMensagens(
   // Com orçamento, o modelo só enxerga o que cabe nele: instrução no prompt não
   // impedia modelos pequenos de citar itens mais caros. (Custa reler o prompt.)
   const limite = mode === "totem" ? orcamento(pergunta) : null;
+  // Faturamento e histórico nunca chegam ao cliente, mesmo que o snapshot os traga.
+  const base = mode === "admin" ? snapshot : { ...snapshot, historico: null };
   const visivel =
     limite === null
-      ? snapshot
-      : { ...snapshot, produtos: snapshot.produtos.filter((p) => Number(p.preco) <= limite) };
+      ? base
+      : { ...base, produtos: base.produtos.filter((p) => Number(p.preco) <= limite) };
   const sistema = systemPrompt(
     mode,
     snapshotToContext(

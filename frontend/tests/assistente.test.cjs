@@ -229,3 +229,49 @@ test('stream do Claude extrai texto e ignora eventos de pensamento',async()=>{
  for await(const parte of pedacos(motor,stream))partes.push(parte)
  assert.deepEqual(partes,['Olá','!'])
 })
+
+// Histórico de vendas: a IA de gestão enxerga semanas e meses, não só o dia.
+const periodo=(nome,de,ate,receita,pedidos,anterior,variacao)=>({nome,de,ate,dias:1,receita,pedidos,ticket_medio:(Number(receita)/(pedidos||1)).toFixed(2),cancelados:0,...(anterior?{anterior,variacao_receita_pct:variacao,variacao_pedidos_pct:variacao}:{})})
+const historico={hoje:'2026-12-03',primeira_venda:'2026-09-04',dias_com_venda:90,total:{receita:'184233.60',pedidos_entregues:1747,ticket_medio:'105.46',cancelados:52},
+ periodos:[periodo('hoje_parcial','2026-12-03','2026-12-03','680.10',8),
+  periodo('ontem','2026-12-02','2026-12-02','1458.10',18,periodo('x','2026-11-25','2026-11-25','1658.10',20),-12.1),
+  periodo('ultimos_7_dias_fechados','2026-11-26','2026-12-02','13292.20',139,periodo('x','2026-11-19','2026-11-25','16300.00',160),-18.5),
+  periodo('mes_atual_ate_ontem','2026-12-01','2026-12-02','2563.50',30,periodo('x','2026-11-01','2026-11-02','3333.70',33),-23.1),
+  periodo('mes_anterior_completo','2026-11-01','2026-11-30','64276.40',614)],
+ diario_30_dias:[{data:'2026-12-02',dia_semana:'quarta',receita:'1458.10',pedidos:18}],mensal:[{mes:'2026-11',receita:'64276.40',pedidos:614,ticket_medio:'104.68'}],
+ dia_semana:[{dia:'sábado',dias_com_venda:13,receita_media:'3101.75',pedidos_medio:29.5},{dia:'segunda',dias_com_venda:13,receita_media:'1270.52',pedidos_medio:12.2}],
+ horarios:[{hora:12,pedidos:339},{hora:13,pedidos:355}],
+ produtos:[{nome:'X-Burger',categoria:'Burgers',preco_atual:'24.90',disponivel:true,qtd_hoje:2,qtd_7_dias:20,qtd_30_dias:90,receita_30_dias:'2241.00',qtd_30_dias_anteriores:150,variacao_qtd_pct:-40,qtd_total:400,receita_total:'9960.00',ultima_venda:'2026-12-03'},
+  {nome:'Suco de Laranja',categoria:'Bebidas',preco_atual:'9.90',disponivel:true,qtd_hoje:1,qtd_7_dias:40,qtd_30_dias:180,receita_30_dias:'1782.00',qtd_30_dias_anteriores:170,variacao_qtd_pct:5.9,qtd_total:500,receita_total:'4950.00',ultima_venda:'2026-12-02'}],
+ categorias_30_dias:[{nome:'Burgers',receita_30_dias:'2241.00',itens_30_dias:90,participacao_pct:55.7}],mesas_30_dias:[{numero:1,pedidos_30_dias:80,receita_30_dias:'8000.00'}],tempo_medio_atendimento_min_30_dias:32.3}
+const comHistorico={...salao,historico}
+test('receita da semana e do mês sai do histórico, com comparação',()=>{
+ assert.match(respostaRapida('admin','Qual a receita da semana?',comHistorico,[]),/13\.292,20.*-18,5%/)
+ const mes=respostaRapida('admin','faturamento do mês',comHistorico,[])
+ assert.match(mes,/Mês atual até ontem.*2\.563,50.*-23,1%/);assert.match(mes,/Hoje, ainda em andamento: R\$\s680,10/)
+ assert.match(respostaRapida('admin','quanto vendemos ontem',comHistorico,[]),/Ontem \(02\/12\).*1\.458,10/)
+ assert.match(respostaRapida('admin','receita do mês passado',comHistorico,[]),/Mês anterior.*64\.276,40/)
+})
+test('ranking do mês usa 30 dias fechados e pode tirar bebidas',()=>{
+ assert.match(respostaRapida('admin','mais vendido do mês',comHistorico,[]),/1\. \*\*Suco de Laranja\*\* \(180 un\.\)/)
+ assert.match(respostaRapida('admin','prato mais vendido do mês',comHistorico,[]),/1\. \*\*X-Burger\*\* \(90 un\.\)/)
+})
+test('pergunta de tendência vai para o modelo, não para a consulta',()=>{
+ assert.equal(respostaRapida('admin','as vendas caíram esse mês?',comHistorico,[]),null)
+})
+test('sem histórico, a resposta de período não inventa',()=>{
+ assert.match(respostaRapida('admin','receita da semana',{...salao,falhas:['histórico de vendas']},[]),/Não consegui consultar o histórico/)
+})
+test('diagnóstico aponta queda da semana e prato em queda',()=>{
+ const textos=diagnosticar(comHistorico,agora).map(a=>a.texto).join('\n')
+ assert.match(textos,/Receita dos últimos 7 dias caiu 18,5%/)
+ assert.match(textos,/X-Burger vendeu 40% menos/)
+})
+test('histórico entra no prompt da gestão com números prontos',()=>{
+ const {montarMensagens}=require('../src/lib/ia/motor.ts')
+ const sistema=montarMensagens('admin',comHistorico,null,[{role:'user',content:'como estão as vendas?'}],[])[0].content
+ assert.match(sistema,/HISTÓRICO DE VENDAS/);assert.match(sistema,/Últimos 7 dias fechados.*-18,5%/);assert.match(sistema,/EM QUEDA.*X-Burger -40%/)
+ assert.match(sistema,/Você TEM o histórico de vendas/)
+ const totem=montarMensagens('totem',comHistorico,null,[{role:'user',content:'oi'}],[])[0].content
+ assert.doesNotMatch(totem,/HISTÓRICO DE VENDAS/)
+})

@@ -2,14 +2,18 @@ import re
 from decimal import Decimal
 from django.conf import settings
 from django.db import connection
-from django.db.models import Count, Q, Sum, F, DecimalField, ExpressionWrapper
+from django.db.models import Count, Q, Sum, F, Max, DecimalField, ExpressionWrapper
 from django.utils import timezone
 from rest_framework import serializers
 from rest_framework.permissions import AllowAny, IsAuthenticated, IsAdminUser
 from rest_framework.response import Response
 from rest_framework.throttling import AnonRateThrottle, UserRateThrottle
 from rest_framework.views import APIView
+from apps.categorias.models import Categoria
+from apps.mesas.models import Mesa
 from apps.pedidos.models import Pedido, ItemPedido
+from apps.produtos.models import Produto
+from .historico import calcular_historico
 from .models import Configuracao, Memoria
 
 
@@ -112,6 +116,44 @@ class IndicadoresView(APIView):
         quantidade = entregues.count()
         mais = list(ItemPedido.objects.filter(pedido__in=entregues).values("produto__nome").annotate(quantidade=Sum("quantidade")).order_by("-quantidade", "produto__nome")[:5])
         return Response({"data": str(dia), "receita": str(receita), "ticket_medio": str((receita / quantidade).quantize(Decimal("0.01")) if quantidade else Decimal("0.00")), "pedidos_hoje": pedidos.count(), "entregues": quantidade, "em_andamento": pedidos.filter(status__in=Pedido.ABERTOS).count(), "mesas_atendidas": pedidos.exclude(status=Pedido.Status.CANCELADO).values("mesa").distinct().count(), "por_status": list(pedidos.values("status").annotate(quantidade=Count("id"))), "mais_vendidos": mais})
+
+
+class HistoricoView(APIView):
+    """Vendas de até um ano, já somadas e comparadas: base da IA de gestão."""
+
+    permission_classes = [IsAdminUser]
+
+    def get(self, request):
+        return Response(calcular_historico())
+
+
+class PulsoThrottle(AnonRateThrottle):
+    scope = "pulso"
+
+
+class PulsoView(APIView):
+    """Versão do salão, do cardápio e dos pedidos, para as telas saberem o que mudou.
+
+    Substitui o WebSocket onde ele não existe (Vercel): cada tela consulta isto a
+    cada poucos segundos e só busca de novo a parte que mudou. Não expõe dados,
+    só um carimbo (quantidade e última alteração) de cada área.
+    """
+
+    permission_classes = [AllowAny]
+    authentication_classes = []
+    throttle_classes = [PulsoThrottle]
+
+    @staticmethod
+    def _carimbo(qs):
+        r = qs.aggregate(n=Count("id"), ultima=Max("atualizado_em"))
+        return f"{r['n']}:{r['ultima'].timestamp() if r['ultima'] else 0}"
+
+    def get(self, request):
+        return Response({
+            "mesa": self._carimbo(Mesa.objects.all()),
+            "pedido": self._carimbo(Pedido.objects.all()),
+            "cardapio": f"{self._carimbo(Produto.objects.all())}|{self._carimbo(Categoria.objects.all())}",
+        })
 
 
 class AcompanhamentoView(APIView):

@@ -312,3 +312,76 @@ class SimularTurnoTests(APITestCase):
         self.assertIn('13 pedidos de turnos simulados anteriores removidos', saida.getvalue())
         self.assertFalse(Pedido.objects.filter(pk__in=antigos).exists())
         self.assertEqual(Pedido.objects.filter(status__in=Pedido.ABERTOS).count(), 5)
+
+
+class HistoricoTests(APITestCase):
+    """Histórico de vendas da IA de gestão e pulso das telas."""
+
+    def setUp(self):
+        cache.clear()
+        self.admin = get_user_model().objects.create_user(username='gestor', password='Test-only-Strong1', is_staff=True)
+        self.equipe = get_user_model().objects.create_user(username='cozinha', password='Test-only-Strong1')
+        self.cat = Categoria.objects.create(nome='Burgers')
+        self.prod = Produto.objects.create(nome='X-Burger', preco=Decimal('20.00'), categoria=self.cat)
+        self.mesa = Mesa.objects.create(numero=1)
+
+    def pedido(self, dias_atras, status='entregue', qtd=1, preco='20.00'):
+        p = Pedido.objects.create(mesa=self.mesa, status=status)
+        ItemPedido.objects.create(pedido=p, produto=self.prod, quantidade=qtd, preco_unitario=Decimal(preco))
+        quando = timezone.now() - timezone.timedelta(days=dias_atras)
+        Pedido.objects.filter(pk=p.pk).update(criado_em=quando, atualizado_em=quando + timezone.timedelta(minutes=25))
+        return p
+
+    def test_historico_e_exclusivo_do_administrador(self):
+        self.assertEqual(self.client.get('/api/v1/indicadores/historico/').status_code, 401)
+        self.client.force_authenticate(self.equipe)
+        self.assertEqual(self.client.get('/api/v1/indicadores/historico/').status_code, 403)
+
+    def test_historico_soma_so_entregues_e_compara_periodos_fechados(self):
+        self.pedido(0, qtd=5)                    # hoje: não entra nas comparações
+        self.pedido(1, qtd=2)                    # ontem
+        self.pedido(3)                           # últimos 7 dias
+        self.pedido(10, qtd=1)                   # 7 dias anteriores
+        self.pedido(3, status='cancelado', qtd=50)
+        self.pedido(45, qtd=1, preco='15.00')    # preço congelado antigo
+        self.client.force_authenticate(self.admin)
+        h = self.client.get('/api/v1/indicadores/historico/').data
+        per = {p['nome']: p for p in h['periodos']}
+        self.assertEqual(Decimal(per['hoje_parcial']['receita']), Decimal('100.00'))
+        self.assertEqual(Decimal(per['ontem']['receita']), Decimal('40.00'))
+        self.assertEqual(Decimal(per['ultimos_7_dias_fechados']['receita']), Decimal('60.00'))
+        self.assertEqual(per['ultimos_7_dias_fechados']['cancelados'], 1)
+        self.assertEqual(per['ultimos_7_dias_fechados']['variacao_receita_pct'], 200.0)
+        self.assertEqual(Decimal(h['total']['receita']), Decimal('195.00'))
+        self.assertEqual(h['total']['pedidos_entregues'], 5)
+        x = h['produtos'][0]
+        self.assertEqual((x['nome'], x['qtd_hoje'], x['qtd_7_dias'], x['qtd_total']), ('X-Burger', 5, 3, 10))
+        self.assertEqual(h['tempo_medio_atendimento_min_30_dias'], 25.0)
+        self.assertEqual(len(h['diario_30_dias']), 30)
+
+    def test_pulso_e_publico_e_muda_quando_a_mesa_muda(self):
+        antes = self.client.get('/api/v1/salao/pulso/')
+        self.assertEqual(antes.status_code, 200)
+        self.assertEqual(set(antes.data), {'mesa', 'pedido', 'cardapio'})
+        self.client.post(f'/api/v1/mesas/{self.mesa.pk}/sentar/')
+        depois = self.client.get('/api/v1/salao/pulso/').data
+        self.assertNotEqual(antes.data['mesa'], depois['mesa'])
+        self.assertEqual(antes.data['cardapio'], depois['cardapio'])
+
+    def test_historico_simulado_e_deterministico_e_removivel(self):
+        from io import StringIO
+        from django.core.management import call_command
+        call_command('seed_menu', stdout=StringIO())
+        for n in range(2, 9):
+            Mesa.objects.create(numero=n)
+        real = self.pedido(2)
+        call_command('simular_historico', '--dias', '20', stdout=StringIO())
+        primeiro = Pedido.objects.count()
+        receita = ItemPedido.objects.filter(pedido__status='entregue').count()
+        call_command('simular_historico', '--dias', '20', stdout=StringIO())
+        self.assertEqual(Pedido.objects.count(), primeiro)
+        self.assertEqual(ItemPedido.objects.filter(pedido__status='entregue').count(), receita)
+        self.assertFalse(Pedido.objects.filter(status__in=Pedido.ABERTOS).exists())
+        self.assertFalse(Pedido.objects.filter(criado_em__date=timezone.localdate()).exclude(pk=real.pk).exists())
+        call_command('simular_historico', '--remover', stdout=StringIO())
+        self.assertEqual(list(Pedido.objects.values_list('pk', flat=True)), [real.pk])

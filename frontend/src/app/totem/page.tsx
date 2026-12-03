@@ -12,7 +12,7 @@ import {
   pedidosApi,
   api,
 } from "@/lib/api";
-import { imagemUrl } from "@/lib/imagem";
+import { miniaturaUrl } from "@/lib/imagem";
 import { fotoCardapio } from "@/lib/cardapio";
 import type {
   Categoria,
@@ -597,7 +597,7 @@ export default function TotemPage() {
                 <article className={`totem-prato ${item ? "no-pedido" : ""}`} key={p.id}>
                   <div className="totem-foto">
                     <img
-                      src={imagemUrl(fotoCardapio(p))}
+                      src={miniaturaUrl(fotoCardapio(p))}
                       alt={p.nome}
                       onError={() => setFalhas((prev) => (prev.includes(p.id) ? prev : [...prev, p.id]))}
                       loading="lazy"
@@ -684,7 +684,7 @@ export default function TotemPage() {
               {cart.length ? (
                 cart.map((i) => (
                   <div className="totem-sacola-item" key={i.produto.id}>
-                    <img src={imagemUrl(fotoCardapio(i.produto))} alt="" />
+                    <img src={miniaturaUrl(fotoCardapio(i.produto))} alt="" />
                     <div>
                       <strong>{i.produto.nome}</strong>
                       <span className="num">{brl(Number(i.produto.preco) * i.qtd)}</span>

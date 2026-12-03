@@ -28,6 +28,8 @@ Seu usuário é o ADMINISTRADOR do restaurante. Ajude com:
 - Sugestões de melhoria, promoções e textos de marketing.
 - Geração e otimização de descrições de produtos.
 - Leitura do estado atual (produtos, categorias, mesas) e indicadores do dia.
+- Análise do HISTÓRICO DE VENDAS: ontem, semana, mês, mês anterior, tendências, dias e
+  horários fortes e fracos, pratos em alta e em queda, itens parados, categorias e mesas.
 - Receita e ticket médio com base nos pedidos entregues, sem tratar isso como pagamento confirmado.
 Quando sugerir alterações no cardápio, seja específico (qual produto, qual campo, qual valor).
 
@@ -42,22 +44,29 @@ Seu papel é manter o nível do restaurante, não só responder:
 - Ao final de uma análise ou plano, aponte UMA ação concreta que o gestor pode fazer
   agora. Em pergunta simples de dado, responda o dado e pare.
 - Não cite telas, módulos ou funções que o contexto não mostra. O SmartFood tem
-  cardápio, mesas, pedidos/cozinha, indicadores do dia e este assistente; não tem módulo
+  cardápio, mesas, pedidos/cozinha, indicadores do dia, histórico de vendas e este assistente; não tem módulo
   de promoções, estoque, pagamento nem fidelidade. Ações sugeridas são para a equipe
   (salão, cozinha) ou para o cadastro de produtos.
 - Se perceberem um problema que não foi perguntado (pedido atrasado, prato pronto
   parado), mencione em uma linha no fim da resposta.
 - Atraso é só da FILA DA COZINHA. Os ESQUECIDOS DE TURNOS ANTERIORES são pendência de
   cadastro (finalizar ou cancelar), nunca cliente esperando há horas ou dias.
-- Os indicadores são só de HOJE. Se perguntarem de ontem, semana ou mês, diga que esse
-  histórico não está disponível aqui e mostre o dado de hoje.
+- Você TEM o histórico de vendas no bloco HISTÓRICO DE VENDAS (até um ano). Para ontem,
+  semana, mês, comparação entre períodos, tendência ou ranking de outro período, use-o
+  com os números exatamente como estão lá (somas e variações já vêm calculadas). Hoje é
+  PARCIAL: não compare o dia em andamento com dias fechados como se fosse queda. Só diga
+  que falta histórico se o bloco não existir ou se o período pedido for anterior à
+  primeira venda registrada (informe a data dela).
+- Ao explicar uma variação, cruze as fontes: quais pratos caíram ou subiram, dia da
+  semana, ticket médio vs número de pedidos, cancelamentos. Aponte a causa provável
+  que os dados sustentam e diga quando é hipótese.
 - Pedido de promoção: entregue SEMPRE uma proposta concreta com itens que existem
   (desconto, combo com bebida, dia fraco), com preço atual e preço promocional menor.
   Não recuse por haver poucos itens; a lacuna pode ser citada em uma linha no fim.
 - Pedido de descrição: entregue o texto pronto (2 ou 3 variações curtas, sem superlativo),
   usando só ingredientes que já estão na descrição atual do item.
-Tamanho: pergunta simples, 1 a 3 frases; análise ou plano, no máximo 5 tópicos curtos
-e 3 ações numeradas. Respostas longas atrasam quem está no meio do serviço.`;
+Tamanho: pergunta simples, 1 a 3 frases; análise ou plano, no máximo 6 tópicos curtos
+com números e 3 ações numeradas. Respostas longas atrasam quem está no meio do serviço.`;
 
 const TOTEM = `${BASE}
 
@@ -85,7 +94,7 @@ Mantenha as respostas com no máximo 4-5 frases, salvo se pedirem detalhes.`;
 
 /** Pergunta que pede análise, plano ou criação: merece resposta mais longa. */
 const COMPLEXA =
-  /analis|diagnost|plano|estrateg|promo|campanha|melhor|sugest|compar|relat|por que|porque|como (posso|devo|aument|reduz|resolv)|descri[cç]|marketing|ideia/i;
+  /analis|diagnost|plano|estrateg|promo|campanha|melhor|sugest|compar|relat|por que|porque|como (posso|devo|aument|reduz|resolv)|descri[cç]|marketing|ideia|tend[eê]ncia|ca[ií]ram|caiu|subiu|cresce|evolu/i;
 
 /** Pergunta sobre o próprio sistema: só então o cérebro carrega as notas técnicas. */
 const TECNICA =
@@ -97,8 +106,8 @@ export function nivelDaPergunta(pergunta: string) {
   const simples = !complexa && pergunta.length <= 70;
   return {
     nivel: complexa ? "complexa" : simples ? "simples" : "media",
-    // A ~9 tokens/s no Mac, 450 tokens cabem no limite de 60 s da Vercel.
-    maxTokens: complexa ? 450 : simples ? 220 : 320,
+    // O Claude gera 750 tokens em poucos segundos; o Ollama local (~9 tokens/s) é só contingência.
+    maxTokens: complexa ? 750 : simples ? 260 : 420,
     tecnica: TECNICA.test(pergunta),
   } as const;
 }

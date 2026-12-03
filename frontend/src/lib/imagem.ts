@@ -16,6 +16,17 @@ export function imagemUrl(imagem: string | null | undefined): string {
   return `${API_ORIGEM}${imagem}`
 }
 
+/**
+ * Versão leve (560 px, ~37 KB) das fotos oficiais do cardápio, para cards e
+ * listas: a original tem 1254 px e ~200 KB, e o totem mostra 24 de uma vez.
+ * Fotos enviadas pelo gestor (API) seguem como estão.
+ */
+export function miniaturaUrl(imagem: string | null | undefined): string {
+  const url = imagemUrl(imagem)
+  const m = url.match(/^\/images\/menu\/([a-z0-9-]+\/[a-z0-9-]+\.webp)$/)
+  return m ? `/images/menu/mini/${m[1]}` : url
+}
+
 /** onError dos <img> do cardápio: se a foto falhar (ex.: media fora do ar), cai no placeholder. */
 export function onImagemErro(e: React.SyntheticEvent<HTMLImageElement>) {
   const el = e.currentTarget

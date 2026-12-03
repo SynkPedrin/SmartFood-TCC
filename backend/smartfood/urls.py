@@ -6,12 +6,14 @@ from django.views.static import serve
 from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView, SpectacularRedocView
 
 from .auth_views import EuView, LoginView, LogoutView, WebsocketTicketView
-from apps.restaurante.views import AcessoIAView, MemoriasView, ConfiguracaoView, IndicadoresView, AcompanhamentoView, HealthView
+from apps.restaurante.views import AcessoIAView, MemoriasView, ConfiguracaoView, IndicadoresView, HistoricoView, PulsoView, AcompanhamentoView, HealthView
 
 urlpatterns = [
     path("api/v1/health/", HealthView.as_view()),
     path("api/v1/restaurante/", ConfiguracaoView.as_view()),
     path("api/v1/indicadores/", IndicadoresView.as_view()),
+    path("api/v1/indicadores/historico/", HistoricoView.as_view()),
+    path("api/v1/salao/pulso/", PulsoView.as_view()),
     path("api/v1/ia/acesso/", AcessoIAView.as_view()),
     path("api/v1/ia/memorias/", MemoriasView.as_view()),
     path("api/v1/acompanhamento/<uuid:codigo>/", AcompanhamentoView.as_view()),
