@@ -5,8 +5,8 @@ import Link from 'next/link'
 import { daEquipe } from '@/lib/site'
 import { miniaturaUrl } from '@/lib/imagem'
 import {
-  ArrowUpRight, BellRing, Boxes, BrainCircuit, ChefHat, Database, LayoutDashboard, QrCode, Radio, ServerCog,
-  ShieldCheck, Smartphone, Sparkles, Workflow,
+  ArrowUpRight, BellRing, Boxes, BrainCircuit, ChefHat, Cloud, Database, LayoutDashboard, QrCode, Radio, ServerCog,
+  ShieldCheck, Smartphone, Sparkles,
 } from 'lucide-react'
 import { VideoGradiente } from '@/components/marca/VideoGradiente'
 import { MascoteIA } from '@/components/MascoteIA'
@@ -28,10 +28,31 @@ function CabecaSecao({ indice, rotulo }: { indice: string; rotulo: string }) {
 /* ═══ 01 · Manifesto ═══════════════════════════════════════════════ */
 const CRENCA = 'Um pedido. Três telas. Nenhum papel no caminho.'
 
+/**
+ * Captura real de uma tela do sistema publicado (4K em public/images/telas/),
+ * com uma versão de 1280 px para telas comuns: o navegador escolhe pelo tamanho.
+ */
+function Tela({ nome, alt, tamanhos, className, ...resto }: { nome: string; alt: string; tamanhos: string; className?: string } & React.ImgHTMLAttributes<HTMLImageElement>) {
+  const base = `/images/telas/${nome}`
+  const largura = nome.startsWith('amb') ? 3840 : 2160
+  return (
+    <img
+      {...resto}
+      className={className}
+      src={`${base}-1280.webp`}
+      srcSet={`${base}-1280.webp 1280w, ${base}.webp ${largura}w`}
+      sizes={tamanhos}
+      alt={alt}
+      loading="lazy"
+      decoding="async"
+    />
+  )
+}
+
 const pilares = [
-  { material: 'Mesa', palavra: 'Escolha', verbo: 'sem esperar', midia: { foto: '/images/menu/burgers/bacon-burger.webp', alt: 'Bacon burger do cardápio' } },
-  { material: 'Cozinha', palavra: 'Prepare', verbo: 'na ordem certa', midia: { foto: '/images/menu/entradas/batata-cheddar-bacon.webp', alt: 'Batata com cheddar e bacon' } },
-  { material: 'Gestão', palavra: 'Decida', verbo: 'com dados', midia: { video: true } },
+  { material: 'Mesa', palavra: 'Escolha', verbo: 'sem esperar', tela: 'pilar-mesa', alt: 'Cardápio do SmartFood aberto no celular do cliente, na mesa 1' },
+  { material: 'Cozinha', palavra: 'Prepare', verbo: 'na ordem certa', tela: 'pilar-cozinha', alt: 'Tela da cozinha com os pedidos novos, em preparo e prontos' },
+  { material: 'Gestão', palavra: 'Decida', verbo: 'com dados', tela: 'pilar-gestao', alt: 'Visão geral da gestão com receita, ticket médio, ocupação e pedidos em andamento' },
 ] as const
 
 export function Manifesto() {
@@ -49,7 +70,8 @@ export function Manifesto() {
         scrollTrigger: { trigger: q('[data-pilares]')[0], start: 'top 80%', once: true },
       })
       const midia = el.querySelector('[data-pilar-midia]')
-      if (midia) gsap.fromTo(midia, { scale: 1.1, yPercent: -3 }, { scale: 1, yPercent: 3, ease: 'none', scrollTrigger: { trigger: el, start: 'top bottom', end: 'bottom top', scrub: true } })
+      // Só escala: deslocar a captura deixaria uma faixa vazia na borda do quadro.
+      if (midia) gsap.fromTo(midia, { scale: 1.08 }, { scale: 1, ease: 'none', scrollTrigger: { trigger: el, start: 'top bottom', end: 'bottom top', scrub: true } })
     })
   }, raiz)
 
@@ -90,13 +112,7 @@ export function Manifesto() {
           {pilares.map((p, i) => (
             <li key={p.material} className="lp-pilar">
               <div className="lp-pilar-quadro" data-pilar>
-                {'video' in p.midia ? (
-                  <div className="lp-pilar-midia" data-pilar-midia>
-                    <VideoGradiente variante="girado" />
-                  </div>
-                ) : (
-                  <img data-pilar-midia className="lp-pilar-midia" src={p.midia.foto} alt={p.midia.alt} loading="lazy" />
-                )}
+                <Tela data-pilar-midia className="lp-pilar-midia lp-tela" nome={p.tela} alt={p.alt} tamanhos="(max-width: 900px) 33vw, 30vw" />
                 <span className="lp-pilar-tag">0{i + 1} · {p.material}</span>
               </div>
               <p className="lp-pilar-texto">
@@ -198,7 +214,7 @@ export function Ambientes() {
         <div className="lp-ambientes">
           <Link href="/totem" className="lp-amb" data-reveal="fade">
             <div className="lp-amb-midia">
-              <img src="/images/menu/combos/combo-burger.webp" alt="" loading="lazy" />
+              <Tela nome="amb-mesa" alt="Cardápio digital do SmartFood com fotos, preços e o pedido da mesa" tamanhos="(max-width: 900px) 100vw, 33vw" />
             </div>
             <div className="lp-amb-corpo">
               <span className="lp-amb-papel"><Smartphone size={15} /> Para quem senta à mesa</span>
@@ -208,15 +224,8 @@ export function Ambientes() {
             </div>
           </Link>
           <Link href={daEquipe("/cozinha")} className="lp-amb" data-reveal="fade" data-reveal-delay="0.08">
-            <div className="lp-amb-midia lp-amb-kds" aria-hidden>
-              <div className="lp-kds">
-                {[{ m: 4, t: '06:12', s: 'novo' }, { m: 2, t: '11:40', s: 'preparo' }, { m: 7, t: '18:05', s: 'atraso' }].map((k) => (
-                  <div key={k.m} className={`lp-kds-ticket ${k.s}`}>
-                    <div><strong>Mesa {k.m}</strong><span className="num">{k.t}</span></div>
-                    <i /><i /><i />
-                  </div>
-                ))}
-              </div>
+            <div className="lp-amb-midia">
+              <Tela nome="amb-cozinha" alt="Fila da cozinha ao vivo, com tempo de cada mesa e pedido atrasado destacado" tamanhos="(max-width: 900px) 100vw, 33vw" />
             </div>
             <div className="lp-amb-corpo">
               <span className="lp-amb-papel"><ChefHat size={15} /> Para a cozinha</span>
@@ -227,7 +236,7 @@ export function Ambientes() {
           </Link>
           <Link href={daEquipe("/entrar")} className="lp-amb" data-reveal="fade" data-reveal-delay="0.16">
             <div className="lp-amb-midia">
-              <VideoGradiente variante="espelhado" />
+              <Tela nome="amb-gestao" alt="Assistente de IA da gestão respondendo com o histórico de vendas do restaurante" tamanhos="(max-width: 900px) 100vw, 33vw" />
               <span className="lp-amb-selo"><BrainCircuit size={14} /> Assistente IA incluso</span>
             </div>
             <div className="lp-amb-corpo">
@@ -364,12 +373,36 @@ export function Numeros() {
 
 /* ═══ 06 · Tecnologia ══════════════════════════════════════════════ */
 const pilha = [
-  { icone: Boxes, nome: 'Next.js 15', papel: 'Frontend', texto: 'App Router, TypeScript e React Query. Dois sites publicados do mesmo código: mesas e equipe.' },
-  { icone: ServerCog, nome: 'Django REST', papel: 'API', texto: 'API v1 documentada em OpenAPI (Swagger e ReDoc), autenticação por token e permissões por papel.' },
-  { icone: Database, nome: 'PostgreSQL', papel: 'Banco de dados', texto: 'Fonte única da verdade. O preço do item é congelado no pedido; a mesa é ocupada e liberada por regra.' },
-  { icone: Radio, nome: 'Channels + WebSocket', papel: 'Tempo real', texto: 'O banco avisa por sinal, o socket entrega um aviso curto e a tela relê da API. Nada fica dessincronizado.' },
-  { icone: BrainCircuit, nome: 'Ollama · Qwen 3.5', papel: 'IA local', texto: 'Modelo de 9B rodando na máquina da casa, com reserva em nuvem e um assistente por regras como último recurso.' },
-  { icone: Workflow, nome: 'Docker Compose', papel: 'Infra', texto: 'Banco, Redis, API e frontend sobem com um comando. Configuração 12-factor por variáveis de ambiente.' },
+  {
+    icone: Boxes, nome: 'Next.js 15 · TypeScript', papel: 'Front-end',
+    texto: 'App Router, rotas de servidor e TanStack Query para cache e revalidação. Os dois sites, mesas e equipe, saem do mesmo código.',
+    porque: 'As rotas de servidor guardam a chave da IA longe do navegador, e um só código atende cliente, cozinha e gestão.',
+  },
+  {
+    icone: ServerCog, nome: 'Django 5.2 · DRF', papel: 'API',
+    texto: 'API REST v1 documentada em OpenAPI (Swagger e ReDoc), token com validade de 24 h e permissões por papel.',
+    porque: 'As regras ficam no servidor: estados do pedido, preço congelado e mesa valem para qualquer tela ou cliente da API.',
+  },
+  {
+    icone: Database, nome: 'PostgreSQL · Neon', papel: 'Banco de dados',
+    texto: 'PostgreSQL gerenciado na nuvem, com migrations versionadas pelo Django e chaves que protegem o histórico.',
+    porque: 'Pedido e itens exigem transação e integridade: grava tudo ou nada, e venda passada nunca perde a referência.',
+  },
+  {
+    icone: BrainCircuit, nome: 'Claude Sonnet 5.5', papel: 'Inteligência artificial',
+    texto: 'Assistente da gestão e Chef IA do totem, com o cérebro da conta e os dados do banco no prompt. Ollama e Groq de contingência.',
+    porque: 'Responde em segundos sem depender de máquina ligada; perguntas de número saem direto do banco, sem erro de conta.',
+  },
+  {
+    icone: Radio, nome: 'Pulso + WebSocket', papel: 'Tempo real',
+    texto: 'Django Channels onde há servidor ASGI; na nuvem, cada tela confere a cada 2,5 s o que mudou e relê só essa parte.',
+    porque: 'O aviso é curto e o dado vem da API: o banco é a única fonte da verdade e nenhuma tela fica dessincronizada.',
+  },
+  {
+    icone: Cloud, nome: 'Vercel · Docker', papel: 'Infraestrutura',
+    texto: 'Três projetos na Vercel (mesas, equipe e a API Django como função Python), com HTTPS. Docker Compose para servidor próprio.',
+    porque: 'O sistema fica no ar sem nenhum computador ligado, e a mesma base sobe com um comando em qualquer servidor.',
+  },
 ]
 
 const estados = ['Recebido', 'Preparando', 'Pronto', 'Entregue']
@@ -396,15 +429,17 @@ export function Tecnologia() {
           <span className="lp-estados-nota">Sem pular etapa, sem voltar, sem cancelar depois de pronto. Validado no servidor.</span>
         </div>
 
-        <ul className="lp-pilha">
-          {pilha.map((t, i) => (
-            <li key={t.nome} className="lp-tec" data-reveal="fade" data-reveal-delay={(i % 3) * 0.07}>
+        {/* A grade inteira surge de uma vez: itens revelados um a um deixavam buracos cinza. */}
+        <ul className="lp-pilha" data-reveal="fade">
+          {pilha.map((t) => (
+            <li key={t.nome} className="lp-tec">
               <div className="lp-tec-topo">
                 <t.icone size={20} strokeWidth={1.5} />
                 <span>{t.papel}</span>
               </div>
               <h3>{t.nome}</h3>
               <p>{t.texto}</p>
+              <p className="lp-tec-porque"><span>Por quê</span>{t.porque}</p>
             </li>
           ))}
         </ul>

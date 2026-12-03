@@ -189,10 +189,13 @@ html.motion:not(.motion-fallback) .lp [data-reveal="mask"] { clip-path: inset(10
 .lp-pilar { display: grid; gap: clamp(12px, 1.6vw, 22px); align-content: start; }
 .lp-pilar:nth-child(2) { margin-top: clamp(24px, 7vw, 112px); }
 .lp-pilar:nth-child(3) { margin-top: clamp(12px, 3.5vw, 56px); }
-.lp-pilar-quadro { position: relative; aspect-ratio: 4 / 5; border-radius: clamp(12px, 2vw, 28px); overflow: hidden; background: var(--ink-2); }
+.lp-pilar-quadro { position: relative; aspect-ratio: 4 / 5; border-radius: clamp(12px, 2vw, 28px); overflow: hidden; background: var(--ink-2); border: 1px solid var(--l-inv-2); box-shadow: 0 30px 80px -40px rgba(0, 0, 0, .8); }
 .lp-pilar-midia { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+/* Capturas reais: o topo da tela é o que identifica cada uma (cabeçalho, colunas, números). */
+.lp-tela { object-position: top center; }
 .lp-pilar-midia .video-gradiente { position: absolute; inset: 0; }
-.lp-pilar-tag { position: absolute; top: clamp(8px, 1.4vw, 18px); left: clamp(8px, 1.4vw, 18px); padding: 6px 10px; border-radius: 99px; background: rgba(13, 13, 16, .55); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); color: #fff; font-size: clamp(9px, 1vw, 11px); font-weight: 600; letter-spacing: .14em; text-transform: uppercase; }
+/* Embaixo: no topo ficaria sobre o cabeçalho da tela capturada. */
+.lp-pilar-tag { position: absolute; bottom: clamp(8px, 1.4vw, 18px); left: clamp(8px, 1.4vw, 18px); z-index: 1; padding: 6px 10px; border-radius: 99px; background: rgba(13, 13, 16, .78); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); color: #fff; font-size: clamp(9px, 1vw, 11px); font-weight: 600; letter-spacing: .14em; text-transform: uppercase; }
 .lp-pilar-texto { font-size: clamp(18px, 2.6vw, 44px); line-height: 1; letter-spacing: -.045em; }
 .lp-pilar-texto strong { display: block; font-weight: 750; }
 .lp-pilar-texto .t-serif { display: block; margin-top: .14em; color: var(--mudo); }
@@ -241,7 +244,7 @@ html.motion:not(.motion-fallback) .lp [data-reveal="mask"] { clip-path: inset(10
 .lp-amb { display: flex; flex-direction: column; border-radius: 24px; overflow: hidden; background: var(--ink-2); border: 1px solid var(--l-inv); transition: border-color .4s var(--ease), transform .6s var(--ease); }
 .lp-amb:hover { border-color: var(--l-inv-2); transform: translateY(-4px); }
 .lp-amb-midia { position: relative; aspect-ratio: 16 / 11; overflow: hidden; background: var(--ink-3); }
-.lp-amb-midia > img { width: 100%; height: 100%; object-fit: cover; transition: transform 1s var(--ease); }
+.lp-amb-midia > img { width: 100%; height: 100%; object-fit: cover; object-position: top left; transform-origin: top left; transition: transform 1s var(--ease); }
 .lp-amb:hover .lp-amb-midia > img { transform: scale(1.04); }
 .lp-amb-selo { position: absolute; left: 14px; bottom: 14px; display: inline-flex; align-items: center; gap: 6px; padding: 7px 11px; border-radius: 99px; background: rgba(255, 255, 255, .7); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); color: var(--ink); font-size: 12px; font-weight: 600; }
 .lp-amb-corpo { display: flex; flex-direction: column; gap: 10px; padding: 24px 24px 26px; flex: 1; }
@@ -251,19 +254,6 @@ html.motion:not(.motion-fallback) .lp [data-reveal="mask"] { clip-path: inset(10
 .lp-amb-link { display: inline-flex; align-items: center; gap: 6px; margin-top: auto; padding-top: 10px; font-size: 14px; font-weight: 600; color: #fff; }
 .lp-amb:hover .lp-amb-link svg { transform: translate(2px, -2px); }
 .lp-amb-link svg { transition: transform .4s var(--ease); }
-/* mini KDS desenhado em CSS */
-.lp-amb-kds { display: grid; place-items: center; background: radial-gradient(120% 90% at 80% 0%, #24242c 0%, var(--ink-3) 60%); }
-.lp-kds { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; width: 84%; }
-.lp-kds-ticket { display: flex; flex-direction: column; gap: 8px; padding: 12px; border-radius: 12px; background: #1b1b21; border: 1px solid var(--l-inv); border-top: 3px solid var(--info); }
-.lp-kds-ticket.preparo { border-top-color: var(--warn); }
-.lp-kds-ticket.atraso { border-top-color: var(--err); }
-.lp-kds-ticket > div { display: flex; justify-content: space-between; align-items: baseline; gap: 4px; font-size: 11px; }
-.lp-kds-ticket strong { font-weight: 700; }
-.lp-kds-ticket .num { font-family: var(--font-mono); font-size: 10px; color: var(--mudo); }
-.lp-kds-ticket.atraso .num { color: #ff8a8a; }
-.lp-kds-ticket i { display: block; height: 6px; border-radius: 3px; background: rgba(255, 255, 255, .1); }
-.lp-kds-ticket i:nth-of-type(2) { width: 70%; }
-.lp-kds-ticket i:nth-of-type(3) { width: 45%; }
 @media (min-width: 900px) { .lp-ambientes { grid-template-columns: repeat(3, 1fr); gap: 20px; } }
 
 /* 04 IA */
@@ -329,6 +319,8 @@ html.motion:not(.motion-fallback) .lp [data-reveal="mask"] { clip-path: inset(10
 .lp-tec-topo span { font-family: var(--font-mono); font-size: 11.5px; color: var(--mudo); }
 .lp-tec h3 { margin-top: 16px; font-size: clamp(22px, 1.8vw, 28px); font-weight: 700; letter-spacing: -.035em; }
 .lp-tec p { font-size: 14.5px; line-height: 1.6; color: var(--mudo); }
+.lp-tec-porque { display: flex; flex-direction: column; gap: 6px; margin-top: auto; padding-top: 16px; border-top: 1px solid var(--l-inv); color: rgba(255, 255, 255, .86) !important; }
+.lp-tec-porque span { font-family: var(--font-mono); font-size: 11px; letter-spacing: .12em; text-transform: uppercase; color: var(--mint-bright); }
 @media (min-width: 700px) { .lp-pilha { grid-template-columns: repeat(2, 1fr); } }
 @media (min-width: 1100px) { .lp-pilha { grid-template-columns: repeat(3, 1fr); } }
 

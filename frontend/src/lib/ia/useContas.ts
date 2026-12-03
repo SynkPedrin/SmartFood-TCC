@@ -31,7 +31,7 @@ export function saudacaoAdmin(conta?: ContaCerebro | null): string {
     : `Sou a IA de gestão${conta?.nome ? ` de ${conta.nome}` : ' do SmartFood'}.`
   return `Olá. ${quem}
 
-Consulto ao vivo o cardápio, as mesas, a fila da cozinha e as vendas de hoje. Também analiso o cardápio, escrevo descrições e sugiro promoções só com o que existe.
+Consulto ao vivo o cardápio, as mesas, a fila da cozinha, as vendas de hoje e o histórico de vendas (semanas e meses, com comparações). Também analiso o cardápio, escrevo descrições e sugiro promoções só com o que existe.
 
 Escolha uma sugestão ao lado ou escreva sua pergunta.`
 }
